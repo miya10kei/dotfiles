@@ -13,6 +13,7 @@ task.run_auto_install = false
 "~/.config/aws"           = { source = "config/aws" }
 "~/.config/ccstatusline"  = { source = "config/ccstatusline" }
 "~/.config/claude"        = { source = "config/claude" }
+"~/.config/eas-cli"       = { source = "data-volume/eas-cli" }
 "~/.config/git/hooks"     = { source = "config/git/hooks" }
 "~/.config/gws"           = { source = "config/gws" }
 "~/.config/herdr"         = { source = "config/herdr" }
@@ -27,6 +28,7 @@ task.run_auto_install = false
 "~/.config/yamlfmt"       = { source = "config/yamlfmt" }
 "~/.config/yamllint"      = { source = "config/yamllint" }
 "~/.editorconfig"         = { source = ".editorconfig" }
+"~/.expo"                 = { source = "data-volume/expo" }
 "~/.gitattributes"        = { mode = "absent" }
 "~/.gitconfig"            = { source = ".gitconfig" }
 "~/.gnupg"                = { source = "data-volume/gpg" }
@@ -45,7 +47,7 @@ dotdir="{{ config_root }}"
 
 # miseはsourceが1つでも欠けると何も配置しないため、永続化用のdata-volumeを先に用意する
 mkdir -p "$dotdir/data-volume/gh" "$dotdir/data-volume/pass" "$dotdir/data-volume/zoxide" "$dotdir/data-volume/zsh-history"
-mkdir -p -m 700 "$dotdir/data-volume/gpg"
+mkdir -p -m 700 "$dotdir/data-volume/eas-cli" "$dotdir/data-volume/expo" "$dotdir/data-volume/gpg"
 touch "$dotdir/data-volume/zsh-history/.zsh_history"
 
 # --forceは配置先の実体をデータごと消すため使わず、置き換えてよい実体（イメージにCOPYされたもの、zshが作った履歴）だけを消す
