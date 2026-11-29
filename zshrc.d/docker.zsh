@@ -28,12 +28,13 @@ if builtin command -v docker > /dev/null 2>&1; then
       name="dev-env"
       uname=$(id -un)
 
+      # bindのsourceが無いとdocker runが失敗するため、EASの認証情報を置く~/.expoを先に作る。
+      # 作れないときは既存のdev-envを消さずに止める
+      mkdir -p -m 700 "${HOME}/.expo" || return 1
+
       if [ -n "$(docker container ls -q -f name=$name)" ]; then
           docker rm --force dev-env
       fi
-
-      # bindのsourceが無いとdocker runが失敗するため、EASの認証情報を置く~/.expoを先に作る
-      mkdir -p -m 700 "${HOME}/.expo"
 
       opts=(
           "--detach"
