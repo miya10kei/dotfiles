@@ -45,6 +45,18 @@ if builtin command -v docker > /dev/null 2>&1; then
           "--tty"
       )
 
+      # Androidエミュレータ用。KVMの無いホストでも起動できるよう、/dev/kvmがあるときだけ渡す
+      if [[ -c /dev/kvm ]] && zmodload -F zsh/stat b:zstat; then
+          local kvm_gid
+          kvm_gid=$(zstat +gid /dev/kvm 2> /dev/null)
+          if [[ -n "$kvm_gid" ]]; then
+              opts+=(
+                  "--device=/dev/kvm"
+                  "--group-add=$kvm_gid"
+              )
+          fi
+      fi
+
       case "$OSTYPE" in
           darwin*)
               opts+=(
