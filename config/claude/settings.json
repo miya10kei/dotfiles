@@ -122,6 +122,7 @@
       "Bash(xargs *)",
       "WebFetch",
       "WebSearch",
+      "mcp__aws-knowledge__*",
       "mcp__plugin_context7_context7__*"
     ],
     "deny": [
