@@ -289,8 +289,7 @@
     "skill-creator@anthropic-plugin-directory": true,
     "claude-md-management@anthropic-plugin-directory": true,
     "claude-security@anthropic-plugin-directory": true,
-    "playwright@anthropic-plugin-directory": true,
-    "datadog@nealle-managed": true
+    "playwright@anthropic-plugin-directory": true
   },
   "outputStyle": "Concise",
   "language": "Japanese",
