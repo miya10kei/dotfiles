@@ -1,5 +1,9 @@
 {
   "mcpServers": {
+    "aws-knowledge": {
+      "type": "http",
+      "url": "https://knowledge-mcp.global.api.aws"
+    },
     "obsidian-private": {
       "type": "http",
       "url": "https://obsidian.tailf4b87d.ts.net/mcp"
