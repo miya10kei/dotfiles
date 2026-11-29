@@ -273,6 +273,7 @@
   },
   "statusLine": {
     "type": "command",
+    "refreshInterval": 10,
     "command": "npx -y ccstatusline@latest"
   },
   "enabledPlugins": {
