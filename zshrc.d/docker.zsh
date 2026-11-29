@@ -32,10 +32,14 @@ if builtin command -v docker > /dev/null 2>&1; then
           docker rm --force dev-env
       fi
 
+      # bindのsourceが無いとdocker runが失敗するため、EASの認証情報を置く~/.expoを先に作る
+      mkdir -p -m 700 "${HOME}/.expo"
+
       opts=(
           "--detach"
           "--interactive"
           "--mount type=bind,source=${HOME}/.dotfiles,target=/home/${uname}/.dotfiles"
+          "--mount type=bind,source=${HOME}/.expo,target=/home/${uname}/.expo"
           "--mount type=bind,source=${HOME}/.ssh,target=/home/${uname}/.ssh"
           "--mount type=bind,source=${HOME}/dev,target=/home/${uname}/dev"
           "--mount type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock"

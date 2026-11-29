@@ -20,7 +20,7 @@ mise -C ~/.dotfiles run build-dev-env
 mise -C ~/.dotfiles dot apply --yes
 ```
 
-開発コンテナ（dev-env）はホストで `lde`（`zshrc.d/docker.zsh` の `launch_dev_env`）を実行して起動し、`ade` で入る。ホストに `/dev/kvm` があるときは、Androidエミュレータ用に `/dev/kvm` とそのグループ（GIDは起動時に読む）もコンテナへ渡す。
+開発コンテナ（dev-env）はホストで `lde`（`zshrc.d/docker.zsh` の `launch_dev_env`）を実行して起動し、`ade` で入る。ホストに `/dev/kvm` があるときは、Androidエミュレータ用に `/dev/kvm` とそのグループ（GIDは起動時に読む）もコンテナへ渡す。作り直してもEAS（Expo）のログインが残るよう、ホストの `~/.expo` もマウントする（無ければ権限700で作る）。
 
 配置は `mise.toml` の `[dotfiles]` と、その前後に走るフック（`[bootstrap.hooks]`）で定義している。個別に配置するときは対象を指定する。フックも毎回走るため、不要なら `--no-hooks` を付ける（例: `mise -C ~/.dotfiles --no-hooks dot apply ~/.config/nvim`）。
 
