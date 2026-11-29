@@ -90,7 +90,7 @@ AIが書いた日本語には、読者に何も伝えない型が混ざる。型
 - 全角ダッシュ（──・——）は、読点、カッコ、文の分割に直す
 - 悪い: 新しい設定——従来より厳しい——を追加した。
 - 直し: 新しい設定を追加した。従来より厳しい設定である。
-- 文末や項目の頭に付けた装飾の絵文字は消す。意味を持つ記号（警告の印など）は、元の文書の慣習に合わせる
+- 文末や項目の頭に付けた装飾の絵文字は消す。意味を持つ記号（警告の印など）と、gitmojiなどリポジトリの規約で決まった絵文字（コミットメッセージ、PRタイトル）は消さない
 - `:` の後ろの半角スペース、全角文字の間の不要な半角スペース、消し忘れの `**` を探して直す
 - 形容詞や語を意味なく「」で囲まない。固有名詞と引用にだけ使う
 - 句読点は「、」「。」。カッコは文中で全角・半角が混ざらないようにする。数字と英字は半角にする
@@ -140,5 +140,5 @@ AIが書いた日本語には、読者に何も伝えない型が混ざる。型
 - humanizer-ja（MIT, Copyright (c) 2025 Siqi Chen, Copyright (c) 2026 SuguruKun_ai）: <https://github.com/gonta223/humanizer-ja>
 - textlint-rule-preset-ai-writing（MIT, Copyright (c) 2025 azu）: <https://github.com/textlint-ja/textlint-rule-preset-ai-writing>
 - humanizer（MIT, Copyright (c) 2025 Siqi Chen）: <https://github.com/blader/humanizer>
-- stop-slop（MIT, Hardik Pandya）: <https://github.com/hardikpandya/stop-slop>
+- stop-slop（MIT, Copyright (c) 2025 Hardik Pandya）: <https://github.com/hardikpandya/stop-slop>
 - JTF日本語標準スタイルガイド（CC BY 4.0, 日本翻訳連盟）: <https://www.jtf.jp/tips/styleguide>
