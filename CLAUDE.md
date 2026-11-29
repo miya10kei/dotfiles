@@ -60,3 +60,17 @@ OSやアーキの違いは、次の優先順で吸収する。
 - Dockerfile: `hadolint Dockerfile`
 - Markdown: リポジトリのルートで `markdownlint-cli2 <file>` を実行する（設定はカレントディレクトリから探される）。指摘はファイル内の既存の書き方より優先して直し、入れ子の箇条書き（`-`・`*`）は4スペースでインデントする（番号付きリストの子は親の本文の位置に揃える）
 - TOML: `taplo check`、YAML: `yamllint`、`yamlfmt -lint`
+
+## シエルに任せる範囲
+
+シエル（マスターの補佐役の Claude Code）は、マスターの確認なしで次を行ってよい。
+
+- 確認役のレビューで直すべき指摘がなく、CI が通った PR の squash マージ、マージ後の worktree とローカルブランチの片付け
+
+次は必ずマスターに回す。
+
+- 秘密情報
+- 強制 push、main への直接 push、リモートブランチの削除
+- Claude Code の権限の設定（permissions の allow・deny、defaultMode）、hooks、sandbox の設定を変える PR のマージ（シエル自身の権限を広げられないようにするため）
+- シェル・git・ssh の認証や鍵に関わる設定を変える PR のマージ
+- この節の追加・変更（その PR はマスターがマージする）
