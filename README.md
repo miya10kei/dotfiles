@@ -26,6 +26,23 @@ mise -C ~/.dotfiles dot apply --yes
 
 その他の作業は `mise.toml` の `[tasks]` に定義している。一覧は `mise -C ~/.dotfiles tasks ls` で確認できる。
 
+## Androidエミュレータ
+
+x86_64のLinuxで `/dev/kvm` が使えるときだけ動く（GoogleのLinux版エミュレータはx86_64のみ）。SDKは `data-volume/android-sdk` に入るため、コンテナを作り直しても残る。
+
+```bash
+# 初回だけ。SDKの利用規約（https://developer.android.com/studio/terms）に同意して入れる
+ANDROID_SDK_ACCEPT_LICENSES=yes mise -C ~/.dotfiles run android-sdk-setup
+
+# 画面なしで起動し、起動が終わるまで待つ（新しいシェルでは ANDROID_HOME と PATH が設定済み）
+emulator -avd kura -no-window -no-audio -gpu swiftshader_indirect &
+adb wait-for-device
+until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 3; done
+adb exec-out screencap -p > screen.png
+```
+
+エミュレータからホストの `127.0.0.1` へは `10.0.2.2` で届く（dev-envは `--net=host`）。入れるのは `platform-tools`、`emulator`、`platforms;android-37.0`、`build-tools;37.0.0`、`ndk;27.1.12297006`、`system-images;android-36;google_apis;x86_64` で、AVDは `kura`。
+
 ## macOSホストの初期設定
 
 ```bash
