@@ -121,6 +121,61 @@ docker image prune --force
 if command -v rdctl >/dev/null 2>&1; then rdctl shell sudo fstrim -v /mnt/data; fi
 """
 
+[tasks.android-sdk-setup]
+description = "Androidエミュレータ用のSDKをdata-volumeへ入れ、AVDを作る（x86_64で/dev/kvmがあるときだけ。ANDROID_SDK_ACCEPT_LICENSES=yes でSDKのライセンスに同意する）"
+run = """
+set -eu
+# Googleのエミュレータ（Linux版）はx86_64だけで、KVMも要る。満たさない環境は何もせず終える
+case "$(uname -s)-$(uname -m)" in
+  Linux-x86_64) ;;
+  *) echo "skip: the Android emulator for Linux is only provided for x86_64"; exit 0 ;;
+esac
+if [ ! -c /dev/kvm ]; then echo "skip: /dev/kvm is not available"; exit 0; fi
+
+sdk="${ANDROID_HOME:-$HOME/.dotfiles/data-volume/android-sdk}"
+avd_home="${ANDROID_AVD_HOME:-$sdk/avd}"
+cmdline_tools_zip=commandlinetools-linux-16111833_latest.zip
+cmdline_tools_sha1=e025545c62a8e64c7559119566a569fb1dec5f60
+system_image='system-images;android-36;google_apis;x86_64'
+
+if [ ! -x "$sdk/cmdline-tools/latest/bin/sdkmanager" ]; then
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fsSL -o "$tmp/$cmdline_tools_zip" "https://dl.google.com/android/repository/$cmdline_tools_zip"
+  echo "$cmdline_tools_sha1  $tmp/$cmdline_tools_zip" | sha1sum -c -
+  unzip -q "$tmp/$cmdline_tools_zip" -d "$tmp"
+  mkdir -p "$sdk/cmdline-tools"
+  mv "$tmp/cmdline-tools" "$sdk/cmdline-tools/latest"
+fi
+
+export ANDROID_HOME="$sdk" ANDROID_AVD_HOME="$avd_home"
+sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+mkdir -p "$avd_home"
+
+# 同意の記録（licenses/）がなければ、環境変数で明示されたときだけ同意する。sdkmanagerはAndroid CLIへの置き換えで、
+# --licensesは不要になった（警告が出る）。インストールした時点でandroid-sdk-licenseが書かれる
+if [ ! -s "$sdk/licenses/android-sdk-license" ] && [ "${ANDROID_SDK_ACCEPT_LICENSES:-}" != yes ]; then
+  echo "ERROR: set ANDROID_SDK_ACCEPT_LICENSES=yes to accept https://developer.android.com/studio/terms" >&2
+  exit 1
+fi
+"$sdkmanager" --install \
+  "platform-tools" \
+  "emulator" \
+  "platforms;android-37.0" \
+  "build-tools;37.0.0" \
+  "ndk;27.1.12297006" \
+  "$system_image"
+
+# sdkmanagerは見つからないパッケージがあっても成功で終わるため、入ったかを確かめる
+for dir in platform-tools emulator platforms/android-37.0 build-tools/37.0.0 ndk/27.1.12297006 system-images/android-36/google_apis/x86_64; do
+  if [ ! -d "$sdk/$dir" ]; then echo "ERROR: $dir was not installed" >&2; exit 1; fi
+done
+
+if [ ! -d "$avd_home/kura.avd" ]; then
+  echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --name kura --package "$system_image" --device pixel_6
+fi
+"""
+
 [tasks.backup-sshkey]
 description = "SSH鍵をバックアップする（鍵がなければ何もしない）"
 run = """
