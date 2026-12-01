@@ -130,7 +130,7 @@ case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) ;;
   *) echo "skip: the Android emulator for Linux is only provided for x86_64"; exit 0 ;;
 esac
-if [ ! -c /dev/kvm ]; then echo "skip: /dev/kvm is not available"; exit 0; fi
+if [ ! -c /dev/kvm ] || [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then echo "skip: /dev/kvm is not available (needs a character device with read/write access)"; exit 0; fi
 
 sdk="${ANDROID_HOME:-$HOME/.dotfiles/data-volume/android-sdk}"
 avd_home="${ANDROID_AVD_HOME:-$sdk/avd}"
