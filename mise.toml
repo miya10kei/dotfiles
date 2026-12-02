@@ -76,8 +76,15 @@ ln -fns "$dotdir/config/gh/config.yml" "$HOME/.config/gh/config.yml"
 '''
 
 [bootstrap.hooks.post-dotfiles]
-description = "sheldonのプラグインを取得する（~/.config/sheldonのリンクが必要）"
-run         = "sheldon lock"
+description = "sheldonのプラグインを取得し、twilio-cliの補完キャッシュを作る（~/.config/sheldonのリンクが必要）"
+run = '''
+sheldon lock
+
+# .zshrcはこのキャッシュの_twilioがあるときだけ補完を登録する。作れなくても配置は止めない
+if command -v twilio > /dev/null 2>&1; then
+    twilio autocomplete zsh --refresh-cache > /dev/null 2>&1 || true
+fi
+'''
 
 # ----------------------------------------------------------------------------------------------------------------------
 # タスク。run はTeraテンプレートとして展開されるため、`{#` や `{{` を含むシェル記法は使わない
