@@ -131,6 +131,14 @@ function main() {
         complete -C aws_completer aws
     fi
 
+    # twilio-cli の補完は compdef で直接登録する。Ubuntu は /etc/zsh/zshrc が先に compinit を流して .zcompdump を作るため、fpath に足しても読まれない
+    # 公式の zsh_setup は compinit をキャッシュなしでもう一度流し、起動が遅くなるので使わない。キャッシュは `twilio autocomplete --refresh-cache` で作る
+    local twilio_completion="$HOME/.twilio-cli/autocomplete/functions/zsh/_twilio"
+    if (( $+commands[twilio] )) && [[ -f $twilio_completion ]]; then
+        autoload -Uz $twilio_completion
+        compdef _twilio twilio
+    fi
+
     if builtin command -v mise > /dev/null 2>&1; then
         eval "$(mise completion zsh)"
     fi
