@@ -80,6 +80,11 @@ alias_if_exists 'vim'       'nvim'            'nvim'
 alias_if_exists 'epochtime' 'date +%s'
 alias_if_exists 'dive-mine' 'ssh miya10kei@192.168.1.216'
 
+# twilio-cliを読み取り専用のRestricted Keyで使う。twilio loginのprofileは、Secretが~/.twilio-cli/config.jsonに平文で残るため使わない
+# 値は実行のたびにpassから取り出し、起動するtwilioのプロセスにだけ渡す（exportしない）。単引用符なので$(pass ...)は実行時に展開される
+alias_if_exists 'twilio-dev-ro'  'TWILIO_ACCOUNT_SID="$(pass show twilio/dev-readonly/account-sid | head -n1)" TWILIO_API_KEY="$(pass show twilio/dev-readonly/key-sid | head -n1)" TWILIO_API_SECRET="$(pass show twilio/dev-readonly/secret | head -n1)" twilio' 'twilio'
+alias_if_exists 'twilio-prod-ro' 'TWILIO_ACCOUNT_SID="$(pass show twilio/prod-readonly/account-sid | head -n1)" TWILIO_API_KEY="$(pass show twilio/prod-readonly/key-sid | head -n1)" TWILIO_API_SECRET="$(pass show twilio/prod-readonly/secret | head -n1)" twilio' 'twilio'
+
 # pbcopyがないコンテナ内でも、OSC52でターミナル経由のクリップボードへコピーできるようにする
 if ! (( $+commands[pbcopy] )); then
     function pbcopy() {
