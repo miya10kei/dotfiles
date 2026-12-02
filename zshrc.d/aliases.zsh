@@ -80,6 +80,11 @@ alias_if_exists 'vim'       'nvim'            'nvim'
 alias_if_exists 'epochtime' 'date +%s'
 alias_if_exists 'dive-mine' 'ssh miya10kei@192.168.1.216'
 
+for _twilio_env in dev prod; do
+    alias_if_exists "twilio-${_twilio_env}-ro" "TWILIO_ACCOUNT_SID=\"\$(pass show twilio/${_twilio_env}/account-sid | head -n1)\" TWILIO_API_KEY=\"\$(pass show twilio/${_twilio_env}/api-key | head -n1)\" TWILIO_API_SECRET=\"\$(pass show twilio/${_twilio_env}/api-secret | head -n1)\" twilio" 'twilio'
+done
+unset _twilio_env
+
 # pbcopyがないコンテナ内でも、OSC52でターミナル経由のクリップボードへコピーできるようにする
 if ! (( $+commands[pbcopy] )); then
     function pbcopy() {
