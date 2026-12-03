@@ -41,7 +41,8 @@ is_verification_command() {
 _is_verification_segment() {
   local seg="$1"
   local assignment='^[A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:]]*)([[:space:]]+|$)'
-  local runner='(npx|bunx|pnpm exec|pnpm dlx|pnpm|yarn dlx|yarn)'
+  local runner='(npx|bunx|npm exec|pnpm exec|pnpm dlx|pnpm|yarn dlx|yarn)'
+  local launch='^('"${runner}"'[[:space:]]+(-[^[:space:]]+[[:space:]]+)*)?'
   local script='(lint|format:check|typecheck|type-check|test|e2e)(:[^[:space:]]+)?'
   local tool='(jest|vitest|tsc|eslint|pytest)'
   local gradle_task='([^[:space:]]*:)?[A-Za-z]*([Tt]est|[Cc]heck|[Ll]int|detekt)[A-Za-z]*'
@@ -56,11 +57,12 @@ _is_verification_segment() {
   done
 
   [[ "$seg" =~ ^(npm|pnpm|yarn|bun)[[:space:]]+(run[[:space:]]+)?${script}([[:space:]]|$) ]] && return 0
-  [[ "$seg" =~ ^(${runner}[[:space:]]+)?expo[[:space:]]+lint([[:space:]]|$) ]] && return 0
-  [[ "$seg" =~ ^(${runner}[[:space:]]+)?${tool}([[:space:]]|$) ]] && return 0
-  [[ "$seg" =~ ^(${runner}[[:space:]]+)?playwright[[:space:]]+test([[:space:]]|$) ]] && return 0
-  [[ "$seg" =~ ^(${runner}[[:space:]]+)?prettier[[:space:]]+(.*[[:space:]])?(--check|-c|--list-different|-l)([[:space:]]|$) ]] && return 0
+  [[ "$seg" =~ ${launch}expo[[:space:]]+lint([[:space:]]|$) ]] && return 0
+  [[ "$seg" =~ ${launch}${tool}([[:space:]]|$) ]] && return 0
+  [[ "$seg" =~ ${launch}playwright[[:space:]]+test([[:space:]]|$) ]] && return 0
+  [[ "$seg" =~ ${launch}prettier[[:space:]]+(.*[[:space:]])?(--check|-c|--list-different|-l)([[:space:]]|$) ]] && return 0
   [[ "$seg" =~ ^(uv[[:space:]]+run[[:space:]]+|python3?[[:space:]]+-m[[:space:]]+)pytest([[:space:]]|$) ]] && return 0
+  [[ "$seg" =~ ^(uv[[:space:]]+run[[:space:]]+|python3?[[:space:]]+-m[[:space:]]+)?(ruff[[:space:]]+check|mypy)([[:space:]]|$) ]] && return 0
   [[ "$seg" =~ ^(cargo|go)[[:space:]]+test([[:space:]]|$) ]] && return 0
   [[ "$seg" =~ ^(\./|[^[:space:]]*/)?gradlew(\.bat)?[[:space:]]+(.*[[:space:]])?${gradle_task}([[:space:]]|$) ]] && return 0
   return 1

@@ -56,6 +56,8 @@ test_classification() {
     'prettier --check .' 'npx prettier --check src' 'prettier -l .' 'prettier --list-different src' 'prettier . --check' \
     './gradlew test' 'gradlew test' './gradlew :app:testDebugUnitTest' './gradlew --console=plain check' \
     './gradlew connectedAndroidTest' './gradlew lint' './gradlew ktlintCheck' './gradlew detekt' './gradlew :app:lintDebug' \
+    'npx --yes jest' 'npx -y vitest' 'npx -y prettier --check .' 'npx --yes expo lint' 'pnpm exec -- tsc' 'npm exec jest' 'npm exec -- eslint .' 'npm exec --yes vitest' \
+    'ruff check .' 'ruff check --fix src' 'uv run ruff check' 'mypy src' 'uv run mypy .' 'python -m mypy' \
     'pytest' 'pytest -q tests/' 'uv run pytest' 'python -m pytest' 'python3 -m pytest -x' 'cargo test' 'cargo test --release' \
     'go test ./...' 'npx playwright test' 'playwright test' \
     'cd app && npm run lint' 'cd app; npx tsc --noEmit' 'CI=1 npm run lint' 'cd app && CI=1 NODE_ENV=test npx jest' \
@@ -72,7 +74,7 @@ test_classification() {
     'npx expo start' 'prettier --write .' 'npx prettier src' './gradlew build' './gradlew assembleDebug' \
     'echo "npm run lint"' 'grep -r jest src' 'cd app && git diff' 'LINT=1 git log' 'env FOO=1 git log' \
     'FOO="npm run lint" git status' 'cargo build' 'go build ./...' 'pnpm install' 'pnpm dev' 'pnpm run build' \
-    'python script.py' 'uv run main.py' 'npx playwright install' 'git log --oneline | head' ''; do
+    'ruff format .' 'npx -y create-react-app x' 'npm exec create-x' 'pip install mypy' 'python script.py' 'uv run main.py' 'npx playwright install' 'git log --oneline | head' ''; do
     assert_rewritable "$cmd"
   done
 }
