@@ -52,6 +52,13 @@ description = "toggle calendar pane"
 
 [ui]
 sidebar_width = 36
+tab_bar_right = [
+  { type = "command", command = "~/.config/herdr/scripts/ciel-status.sh minions", interval_seconds = 10, timeout_seconds = 3 },
+  { type = "command", command = "~/.config/herdr/scripts/ciel-status.sh pending", interval_seconds = 10, timeout_seconds = 3 },
+  { type = "command", command = "~/.config/herdr/scripts/cpu-usage.sh", interval_seconds = 5, timeout_seconds = 3 },
+  { type = "command", command = "~/.config/herdr/scripts/mem-usage.sh", interval_seconds = 10, timeout_seconds = 3 },
+]
+tab_bar_right_separator = " │ "
 
 [experimental]
 pane_history                        = true
