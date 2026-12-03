@@ -13,6 +13,44 @@
 #   2           Deny rule matched → pass through (Claude Code native deny handles it)
 #   3 + stdout  Ask rule matched → rewrite but let Claude Code prompt the user
 
+# 検証用コマンド（lint・型検査・テスト・フォーマット確認）かを判定する。
+# rtk が出力を要約・書き換えると、無関係な失敗が混ざったり結果を読み違えたりするため、素通しにする。
+# `cd … &&` や環境変数の前置き、`&&` `||` `;` `|` でつないだ複合コマンドは、区切った各部分を調べ、1つでも該当すれば真とする。
+is_verification_command() {
+  local cmd="$1" segment
+  while IFS= read -r segment; do
+    segment="${segment#"${segment%%[![:space:]]*}"}"
+    while [[ "$segment" =~ ^[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+ ]]; do
+      segment="${segment#"${BASH_REMATCH[0]}"}"
+    done
+    if _is_verification_segment "$segment"; then
+      return 0
+    fi
+  done < <(printf '%s\n' "$cmd" | sed -E 's/&&|\|\||;|\|/\n/g')
+  return 1
+}
+
+_is_verification_segment() {
+  local seg="$1"
+  local runner='(npx|bunx|pnpm exec|pnpm dlx|yarn dlx|yarn)'
+  local script='(lint|format:check|typecheck|type-check|test)(:[^[:space:]]+)?'
+  local tool='(jest|vitest|tsc|eslint)'
+  case "$seg" in
+    "") return 1 ;;
+  esac
+  [[ "$seg" =~ ^(npm|pnpm|yarn|bun)[[:space:]]+(run[[:space:]]+)?${script}([[:space:]]|$) ]] && return 0
+  [[ "$seg" =~ ^(${runner}[[:space:]]+)?expo[[:space:]]+lint([[:space:]]|$) ]] && return 0
+  [[ "$seg" =~ ^(${runner}[[:space:]]+)?${tool}([[:space:]]|$) ]] && return 0
+  [[ "$seg" =~ ^(${runner}[[:space:]]+)?prettier[[:space:]]+.*(--check|-c)([[:space:]]|$) ]] && return 0
+  [[ "$seg" =~ ^(\./|[^[:space:]]*/)?gradlew(\.bat)?[[:space:]]+(.*[[:space:]])?([^[:space:]]*:)?(test[A-Za-z]*|check)([[:space:]]|$) ]] && return 0
+  return 1
+}
+
+# source されたときは関数の定義だけで戻る（テスト用）
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+  return 0
+fi
+
 if ! command -v jq &>/dev/null; then
   echo "[rtk] WARNING: jq is not installed. Hook cannot rewrite commands. Install jq: https://jqlang.github.io/jq/download/" >&2
   exit 0
@@ -40,6 +78,11 @@ INPUT=$(cat)
 CMD=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
 
 if [ -z "$CMD" ]; then
+  exit 0
+fi
+
+# 検証用コマンドは書き換えない
+if is_verification_command "$CMD"; then
   exit 0
 fi
 
