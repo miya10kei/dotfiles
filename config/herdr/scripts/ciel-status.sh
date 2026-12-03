@@ -15,7 +15,7 @@ count() {
 case "${1:-}" in
 minions)
     printf '配下 %s\n' "$(count "$state_dir/ledger.json" \
-        '[.[] | select((.status != "完了" and .status != "中断") and ((.minion // "") | endswith("-review") | not))] | length')"
+        'if type != "array" then error("not array") else . end | [.[] | select((.status != "完了" and .status != "中断") and ((.minion // "") | endswith("-review") | not))] | length')"
     ;;
 pending)
     printf 'お返事待ち %s\n' "$(count "$state_dir/pending.json" 'if type == "array" then length else error("not array") end')"
