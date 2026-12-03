@@ -15,34 +15,54 @@
 
 # 検証用コマンド（lint・型検査・テスト・フォーマット確認）かを判定する。
 # rtk が出力を要約・書き換えると、無関係な失敗が混ざったり結果を読み違えたりするため、素通しにする。
-# `cd … &&` や環境変数の前置き、`&&` `||` `;` `|` でつないだ複合コマンドは、区切った各部分を調べ、1つでも該当すれば真とする。
+# `&&` `||` `;` `|` `&` 改行 `(` `)` で区切った各部分を調べ、1つでも該当すれば真とする（複合コマンドは全体を素通しにする）。
+# 各部分の先頭の `env` と `NAME=value`（引用符付きも可）は読み飛ばす。
+# 許容する誤検知（どちらも書き換えが止まるだけで害は小さい）:
+#   - 引用符の中の `;` `|` などでも区切る（例: echo "a; npm run lint"）
+#   - `./gradlew build -x test` のように、検証用タスクを除外する指定でも、名前に test を含めば素通しにする
 is_verification_command() {
-  local cmd="$1" segment
-  while IFS= read -r segment; do
-    segment="${segment#"${segment%%[![:space:]]*}"}"
-    while [[ "$segment" =~ ^[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+ ]]; do
-      segment="${segment#"${BASH_REMATCH[0]}"}"
-    done
+  local cmd="$1" separator=$'\x1f' segment
+  local -a segments
+  cmd="${cmd//&/$separator}"
+  cmd="${cmd//|/$separator}"
+  cmd="${cmd//;/$separator}"
+  cmd="${cmd//(/$separator}"
+  cmd="${cmd//)/$separator}"
+  cmd="${cmd//$'\n'/$separator}"
+  IFS="$separator" read -r -a segments <<<"$cmd"
+  for segment in "${segments[@]}"; do
     if _is_verification_segment "$segment"; then
       return 0
     fi
-  done < <(printf '%s\n' "$cmd" | sed -E 's/&&|\|\||;|\|/\n/g')
+  done
   return 1
 }
 
 _is_verification_segment() {
   local seg="$1"
-  local runner='(npx|bunx|pnpm exec|pnpm dlx|yarn dlx|yarn)'
-  local script='(lint|format:check|typecheck|type-check|test)(:[^[:space:]]+)?'
-  local tool='(jest|vitest|tsc|eslint)'
-  case "$seg" in
-    "") return 1 ;;
-  esac
+  local assignment='^[A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:]]*)([[:space:]]+|$)'
+  local runner='(npx|bunx|pnpm exec|pnpm dlx|pnpm|yarn dlx|yarn)'
+  local script='(lint|format:check|typecheck|type-check|test|e2e)(:[^[:space:]]+)?'
+  local tool='(jest|vitest|tsc|eslint|pytest)'
+  local gradle_task='([^[:space:]]*:)?[A-Za-z]*([Tt]est|[Cc]heck|[Ll]int|detekt)[A-Za-z]*'
+
+  seg="${seg#"${seg%%[![:space:]]*}"}"
+  while true; do
+    if [[ "$seg" =~ ^env([[:space:]]+|$) ]] || [[ "$seg" =~ $assignment ]]; then
+      seg="${seg#"${BASH_REMATCH[0]}"}"
+    else
+      break
+    fi
+  done
+
   [[ "$seg" =~ ^(npm|pnpm|yarn|bun)[[:space:]]+(run[[:space:]]+)?${script}([[:space:]]|$) ]] && return 0
   [[ "$seg" =~ ^(${runner}[[:space:]]+)?expo[[:space:]]+lint([[:space:]]|$) ]] && return 0
   [[ "$seg" =~ ^(${runner}[[:space:]]+)?${tool}([[:space:]]|$) ]] && return 0
-  [[ "$seg" =~ ^(${runner}[[:space:]]+)?prettier[[:space:]]+.*(--check|-c)([[:space:]]|$) ]] && return 0
-  [[ "$seg" =~ ^(\./|[^[:space:]]*/)?gradlew(\.bat)?[[:space:]]+(.*[[:space:]])?([^[:space:]]*:)?(test[A-Za-z]*|check)([[:space:]]|$) ]] && return 0
+  [[ "$seg" =~ ^(${runner}[[:space:]]+)?playwright[[:space:]]+test([[:space:]]|$) ]] && return 0
+  [[ "$seg" =~ ^(${runner}[[:space:]]+)?prettier[[:space:]]+(.*[[:space:]])?(--check|-c|--list-different|-l)([[:space:]]|$) ]] && return 0
+  [[ "$seg" =~ ^(uv[[:space:]]+run[[:space:]]+|python3?[[:space:]]+-m[[:space:]]+)pytest([[:space:]]|$) ]] && return 0
+  [[ "$seg" =~ ^(cargo|go)[[:space:]]+test([[:space:]]|$) ]] && return 0
+  [[ "$seg" =~ ^(\./|[^[:space:]]*/)?gradlew(\.bat)?[[:space:]]+(.*[[:space:]])?${gradle_task}([[:space:]]|$) ]] && return 0
   return 1
 }
 
