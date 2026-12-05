@@ -10,6 +10,8 @@
 !skills/**
 # claude.ai から同期されるスキル（再同期で復元され、自分で管理しない）
 skills/synced/
+# Claude Code が消したskillの退避先（ゴミ箱なので管理しない）
+skills/.trash/
 
 !.gitignore
 !CLAUDE.md
