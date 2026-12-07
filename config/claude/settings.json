@@ -279,7 +279,6 @@
     "atlassian@claude-plugins-official": true,
     "datadog@claude-plugins-official": true,
     "code-review-anthropics@anthropic-plugin-directory": true,
-    "superpowers@anthropic-plugin-directory": true,
     "context7@anthropic-plugin-directory": true,
     "code-simplifier@anthropic-plugin-directory": true,
     "pr-review-toolkit@anthropic-plugin-directory": true,
