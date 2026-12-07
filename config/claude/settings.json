@@ -78,7 +78,6 @@
       "Bash(gws gmail users messages list *)",
       "Bash(gws gmail users threads get *)",
       "Bash(jq *)",
-      "Bash(kotlin-lsp*)",
       "Bash(mise *)",
       "Bash(mkdir *)",
       "Bash(mv *)",
@@ -277,9 +276,6 @@
     "command": "~/.local/share/mise/shims/ccstatusline"
   },
   "enabledPlugins": {
-    "kotlin-lsp@claude-plugins-official": true,
-    "pyright-lsp@claude-plugins-official": true,
-    "typescript-lsp@claude-plugins-official": true,
     "atlassian@claude-plugins-official": true,
     "datadog@claude-plugins-official": true,
     "code-review-anthropics@anthropic-plugin-directory": true,

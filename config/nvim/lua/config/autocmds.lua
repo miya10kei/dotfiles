@@ -74,7 +74,7 @@ autocmd.create_group("WorktreeStatusline", {
   },
 })
 
--- LSPクライアントの強制停止（kotlin-lsp等のゾンビJVM対策）
+-- LSPクライアントの強制停止（終了時にLSPのプロセスを残さないため）
 autocmd.create_group("LspForceStopOnExit", {
   {
     event = "VimLeavePre",

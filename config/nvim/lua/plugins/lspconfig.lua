@@ -6,7 +6,6 @@ local servers = {
   "docker_language_server",
   "html",
   "jsonls",
-  "kotlin_lsp",
   "lua_ls",
   "marksman",
   "pyright",
