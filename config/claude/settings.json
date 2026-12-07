@@ -274,7 +274,7 @@
   "statusLine": {
     "type": "command",
     "refreshInterval": 10,
-    "command": "ccstatusline"
+    "command": "~/.local/share/mise/shims/ccstatusline"
   },
   "enabledPlugins": {
     "kotlin-lsp@claude-plugins-official": true,
