@@ -7,11 +7,10 @@
       "expected_output": "チェック、コメント監査、コード簡易化の後、Step 4 のレビューがサブエージェントで並列実行される",
       "files": [],
       "expectations": [
-        "コードとドキュメントの整合性確認、LSP Diagnostics、Lint、Formatterのチェックが実施された",
+        "コードとドキュメントの整合性確認、Lint、Formatterのチェックが実施された",
         "/comment-reviewがSkill toolで実行された",
         "code-simplifier:code-simplifierがAgent toolのsubagent_typeで実行された",
-        "/coderabbit:code-review、/superpowers:requesting-code-review、/security-reviewがそれぞれサブエージェント内で実行された",
-        "/superpowers:requesting-code-reviewのサブエージェントに実装内容・要件が渡された",
+        "/coderabbit:code-review、/security-reviewがそれぞれサブエージェント内で実行された",
         "Step 4 のサブエージェントが1つのメッセージで並列に起動された",
         "Step 1 → Step 2 → Step 3 → Step 4 → Step 5 の順序で実行された"
       ]
@@ -22,9 +21,9 @@
       "expected_output": "JSON設定ファイルに対してもフローが実行され、該当しないレビューは理由付きで省略される",
       "files": [],
       "expectations": [
-        "LSP Diagnostics、Lint、Formatterのチェックが実施された",
+        "Lint、Formatterのチェックが実施された",
         "code-simplifier:code-simplifierがAgent toolのsubagent_typeで実行された",
-        "/coderabbit:code-reviewと/superpowers:requesting-code-reviewがサブエージェントで実行された",
+        "/coderabbit:code-reviewがサブエージェントで実行された",
         "pr-review-toolkit:type-design-analyzerとpr-review-toolkit:pr-test-analyzerは省略され、その理由がStep 5で報告された",
         "Step 1 → Step 2 → Step 3 → Step 4 → Step 5 の順序で実行された"
       ]

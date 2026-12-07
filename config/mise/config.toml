@@ -105,7 +105,6 @@ tree-sitter = "latest"
 "vfox:mise-plugins/vfox-gcloud" = "latest"
 
 # http downloads
-"http:kotlin-lsp" = { version = "latest", version_order = "semver", version_list_url = "https://api.github.com/repos/Kotlin/kotlin-lsp/releases?per_page=100", version_regex = 'kotlin-lsp/v(\d+\.\d+\.\d+)', platforms = { linux-x64 = { url = "https://download.jetbrains.com/language-server/kotlin-server/{{ version }}/kotlin-server-{{ version }}.tar.gz" }, linux-arm64 = { url = "https://download.jetbrains.com/language-server/kotlin-server/{{ version }}/kotlin-server-{{ version }}-aarch64.tar.gz" } }, postinstall = "ln -sf intellij-server $MISE_TOOL_INSTALL_PATH/bin/kotlin-lsp" }
 # docker-language-serverは単一バイナリを配布している。Goでビルドしないようhttpで入れる
 "http:docker-language-server" = { version = "latest", version_order = "semver", version_list_url = "https://api.github.com/repos/docker/docker-language-server/releases?per_page=100", version_regex = 'releases/download/v(\d+\.\d+\.\d+)/docker-language-server-', url = "https://github.com/docker/docker-language-server/releases/download/v{{ version }}/docker-language-server-{{ os(macos=\"darwin\") }}-{{ arch(x64=\"amd64\") }}-v{{ version }}", bin = "docker-language-server" }
 

@@ -43,8 +43,7 @@ description: コード修正後の品質レビューをサブエージェント�
 次を実施し、警告・エラーがあれば解消する。
 
 1. コードとコメント・ドキュメントの整合性確認
-2. LSP Diagnostics
-3. Lint・Formatter
+2. Lint・Formatter
 
 ### Step 3: コメント
 
