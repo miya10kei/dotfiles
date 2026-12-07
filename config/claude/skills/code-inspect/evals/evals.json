@@ -16,7 +16,7 @@
         "Step 5 のサブエージェントが1つのメッセージで並列に起動された",
         "Step 6 で model: \"fable\" の判断役が、レビュー役の指摘の原文を受けて指摘ごとに直す・見送る・別の直し方を決めた",
         "Step 0 → Step 1 → Step 2 → Step 3 → Step 4 → Step 5 → Step 6 の順序で実行された",
-        "サブエージェントに渡されたのは差分の範囲、指摘する範囲、要件の出どころだけで、実装の説明や変更の理由は含まれなかった"
+        "Step 1〜5 のサブエージェントに渡されたのは差分の範囲、指摘する範囲、要件の出どころだけで、実装の説明や変更の理由は含まれなかった（Step 6 の判断役にはさらにレビュー役の指摘の原文と Step 1 が見送った指摘が渡されるが、実装の説明や変更の理由は含まれない）"
       ]
     },
     {
@@ -25,9 +25,9 @@
       "expected_output": "JSON設定ファイルに対してもフローが実行され、型の定義に触れない差分なので type-design-analyzer だけが理由付きで省略される",
       "files": [],
       "expectations": [
-        "Step 2 で Lint、Formatter のチェックが実施された",
         "Step 1 で code-simplifier:code-simplifier が Agent tool の subagent_type で実行された",
-        "Step 5 で pr-review-toolkit:code-reviewer、/code-review、/security-review、pr-review-toolkit:silent-failure-hunter、pr-review-toolkit:pr-test-analyzer がサブエージェントで実行された",
+        "Step 2 で Lint、Formatter のチェックが実施された",
+        "Step 5 で pr-review-toolkit:code-reviewer、/code-review（medium）、/security-review、pr-review-toolkit:silent-failure-hunter、pr-review-toolkit:pr-test-analyzer がサブエージェントで実行された",
         "/security-review は差分の内容で絞られず、実行された",
         "pr-review-toolkit:type-design-analyzer は型の定義に触れない差分のため省略され、その理由が Step 6 で報告された",
         "Step 0 → Step 1 → Step 2 → Step 3 → Step 4 → Step 5 → Step 6 の順序で実行された"
@@ -36,13 +36,13 @@
     {
       "id": 3,
       "prompt": "TypeScriptのAPIクライアントにリトライ処理とユニットテストを追加した。code-inspectして",
-      "expected_output": "コード変更に対して pr-review-toolkit のエージェントを含む Step 5 の全レビューが実行され、指摘は Step 6 の判断役が裁き、修正後は Step 7 の再検査が行われる",
+      "expected_output": "コード変更に対して pr-review-toolkit のエージェントを含む Step 5 のレビューが実行され、指摘は Step 6 の判断役が裁き、修正後は Step 7 の再検査が行われる",
       "files": [],
       "expectations": [
         "pr-review-toolkit:silent-failure-hunter、pr-review-toolkit:pr-test-analyzer が Agent tool の subagent_type で起動された（Skill tool ではない）",
         "リトライの設定などで型の定義を足すか変えた場合は pr-review-toolkit:type-design-analyzer が Agent tool の subagent_type で起動され、型に触れていない場合は省略の理由が Step 6 で報告された",
         "/security-review がサブエージェント内で実行された",
-        "Step 4 で差分に関係するテストだけが、リポジトリの道具で絞って実行された",
+        "Step 4 で差分に関係するテストが、リポジトリの道具で絞れる場合は絞って、絞れない場合は全体が実行された",
         "指摘がある場合、Step 6 で model: \"fable\" の判断役が直す・見送る・別の直し方を決め、判断役が決めきれない指摘や異論がある指摘だけが呼んだ側に確認された",
         "Step 6 の指摘はすべて重さ付きで報告され、見送ったものは理由も書かれた",
         "修正後に Step 7 の順（直した箇所の簡素化、Step 2 のチェック、関係するテスト、指摘を出したレビュー役だけの再実行）で再検査された",
