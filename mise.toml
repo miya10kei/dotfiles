@@ -249,7 +249,7 @@ brew install --cask \
   1password \
   alt-tab \
   aws-vpn-client \
-  claude \
+  calendrop \
   displaylink \
   ghostty \
   homerow \
@@ -258,7 +258,6 @@ brew install --cask \
   rancher \
   raycast \
   rectangle \
-  retrace \
   resolutionator \
   stats
 brew cleanup --prune all
