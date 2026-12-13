@@ -23,7 +23,7 @@ Step 0〜6 の全体の検査は、push の前（PR を出す前）に1回だけ
 
 ## 役のモデル
 
-サブエージェントは、次の表の `model` を指定して起動する。Step 7 の再検査も同じ割り当てにする。サブエージェント内で実行するスキル（`/simplify`・`/comment-review`・`/code-review`・`/security-review`）のモデルは、それを実行するサブエージェントの `model` で指定する。
+サブエージェントは、次の表の `model` を指定して起動する。Step 7 の再検査も同じ割り当てにする。サブエージェント内で実行するスキル（`/simplify`・`/comment-review`・`/code-review`・`/security-review`）のモデルは、それを実行するサブエージェントの `model` で指定する。`subagent_type` に `fork` は使わない。`model` が効かず、実装した側の文脈も引き継ぐためである。
 
 | Step | 役 | `model` |
 | --- | --- | --- |
@@ -63,12 +63,14 @@ Step 0〜6 の全体の検査は、push の前（PR を出す前）に1回だけ
 
 ### Step 3: コメント
 
-次の2つを実行し、不要・不正確なコメントを直す。
+次の2つを順に実行し、不要・不正確なコメントを直す。
 
 - `/comment-review` をサブエージェント内で実行
 - `pr-review-toolkit:comment-analyzer`
 
 どちらにも差分の範囲と指摘する範囲だけを渡す。`model` は「役のモデル」の表に従う。
+
+`/comment-review` のサブエージェントには、削ったコメントのうち commit・PR 本文へ移す内容と、削除・残置の理由を返させる。移すのは呼んだ側が行う。
 
 ### Step 4: テスト
 
