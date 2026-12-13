@@ -21,6 +21,20 @@ Step 0〜6 の全体の検査は、push の前（PR を出す前）に1回だけ
 
 実装の説明、変更の理由、実装した側の判断・意見は渡さない。観点も足さず、各スキル・エージェントの既定の観点で回す。`pr-review-toolkit:*` は Agent tool の `subagent_type` で起動する。
 
+## 役のモデル
+
+サブエージェントは、次の表の `model` を指定して起動する。Step 7 の再検査も同じ割り当てにする。サブエージェント内で実行するスキル（`/simplify`・`/comment-review`・`/code-review`・`/security-review`）のモデルは、それを実行するサブエージェントの `model` で指定する。`subagent_type` に `fork` は使わない。`model` が効かず、実装した側の文脈も引き継ぐためである。
+
+| Step | 役 | `model` |
+| --- | --- | --- |
+| 1 | `code-simplifier`、`/simplify` | `sonnet` |
+| 3 | `/comment-review` | `sonnet` |
+| 3 | `comment-analyzer` | `haiku` |
+| 5 | `code-reviewer`、`/code-review`、`/security-review`、`silent-failure-hunter`、`pr-test-analyzer`、`type-design-analyzer` | `sonnet` |
+| 6 | 判断役 | `opus` |
+
+`/code-review` は `sonnet` のままとし、判断役に回る指摘が増えたら見直す。
+
 ## ワークフロー
 
 ### Step 0: 取り込みと差分の確定
@@ -33,7 +47,7 @@ Step 0〜6 の全体の検査は、push の前（PR を出す前）に1回だけ
 
 ### Step 1: 簡素化
 
-次の2つを、差分の範囲と指摘する範囲だけ渡して順に実行し、どちらも直すところまでやらせる。
+次の2つを、差分の範囲と指摘する範囲だけ渡して順に実行し、どちらも直すところまでやらせる。`model` は「役のモデル」の表に従う。
 
 - `subagent_type: "code-simplifier:code-simplifier"` のサブエージェント
 - 組み込みの `/simplify`（サブエージェント内で実行）
@@ -49,10 +63,14 @@ Step 0〜6 の全体の検査は、push の前（PR を出す前）に1回だけ
 
 ### Step 3: コメント
 
-次の2つを実行し、不要・不正確なコメントを直す。
+次の2つを順に実行し、不要・不正確なコメントを直す。
 
-- Skill tool で `/comment-review`
-- `pr-review-toolkit:comment-analyzer`（差分の範囲と指摘する範囲だけ渡す）
+- `/comment-review` をサブエージェント内で実行
+- `pr-review-toolkit:comment-analyzer`
+
+どちらにも差分の範囲と指摘する範囲だけを渡す。`model` は「役のモデル」の表に従う。
+
+`/comment-review` のサブエージェントには、削ったコメントのうち commit・PR 本文へ移す内容と、削除・残置の理由を返させる。移すのは実装した側が行う。
 
 ### Step 4: テスト
 
@@ -60,7 +78,7 @@ Step 0〜6 の全体の検査は、push の前（PR を出す前）に1回だけ
 
 ### Step 5: レビュー
 
-次を1つのメッセージで並列に起動する。
+次を1つのメッセージで並列に起動する。`model` は「役のモデル」の表に従う。
 
 - `pr-review-toolkit:code-reviewer`
 - 組み込みの `/code-review`（`medium`）をサブエージェント内で実行
@@ -71,7 +89,7 @@ Step 0〜6 の全体の検査は、push の前（PR を出す前）に1回だけ
 
 ### Step 6: 判断
 
-Agent tool で `model: "fable"` の判断役を起動する。渡すのは、差分の範囲、指摘する範囲、要件の出どころ、レビュー役の指摘の原文（「差分の外」を含む）、Step 1 の2つが見送った指摘の原文だけにする。
+Agent tool で、「役のモデル」の表の `model` を指定して判断役を起動する。渡すのは、差分の範囲、指摘する範囲、要件の出どころ、レビュー役の指摘の原文（「差分の外」を含む）、Step 1 の2つが見送った指摘の原文だけにする。
 
 判断役は指摘ごとに、直す・見送る・別の直し方のどれにするかを、理由を付けて決める。基準は次の2つだけにする。
 
