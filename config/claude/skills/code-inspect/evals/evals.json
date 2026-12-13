@@ -11,7 +11,7 @@
         "Step 1 で code-simplifier:code-simplifier が Agent tool の subagent_type で、組み込みの /simplify がサブエージェント内で実行された",
         "Step 2 でコードとドキュメントの整合性確認、Lint、Formatter のチェックが実施された",
         "Step 3 で /comment-review がサブエージェント内で実行された後に、pr-review-toolkit:comment-analyzer がサブエージェントで順に実行された",
-        "Step 3 の /comment-review のサブエージェントが commit・PR 本文へ移す内容と削除・残置の理由を返し、移す内容は呼んだ側が移した",
+        "Step 3 の /comment-review のサブエージェントが commit・PR 本文へ移す内容と削除・残置の理由を返し、移す内容がある場合は呼んだ側が移した",
         "どのサブエージェントも subagent_type に fork を使わなかった",
         "Step 4 で差分に関係するテストが実行された",
         "Step 5 で pr-review-toolkit:code-reviewer、組み込みの /code-review（medium）、/security-review がそれぞれサブエージェント内で実行された",
