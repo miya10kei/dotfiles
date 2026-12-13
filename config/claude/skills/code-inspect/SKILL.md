@@ -28,9 +28,12 @@ Step 0〜6 の全体の検査は、push の前（PR を出す前）に1回だけ
 | Step | 役 | `model` |
 | --- | --- | --- |
 | 1 | `code-simplifier`、`/simplify` | `sonnet` |
-| 3 | `/comment-review`、`comment-analyzer` | `haiku` |
+| 3 | `/comment-review` | `sonnet` |
+| 3 | `comment-analyzer` | `haiku` |
 | 5 | `code-reviewer`、`/code-review`、`/security-review`、`silent-failure-hunter`、`pr-test-analyzer`、`type-design-analyzer` | `sonnet` |
 | 6 | 判断役 | `opus` |
+
+`/code-review` は `sonnet` のままとし、判断役に回る指摘が増えたら見直す。
 
 ## ワークフロー
 

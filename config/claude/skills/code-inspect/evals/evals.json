@@ -14,7 +14,7 @@
         "Step 4 で差分に関係するテストが実行された",
         "Step 5 で pr-review-toolkit:code-reviewer、組み込みの /code-review（medium）、/security-review がそれぞれサブエージェント内で実行された",
         "Step 5 のサブエージェントが1つのメッセージで並列に起動された",
-        "Step 1 の2つは model: \"sonnet\"、Step 3 の2つは model: \"haiku\"、Step 5 の各レビュー役は model: \"sonnet\" を指定したサブエージェントで実行された",
+        "Step 1 の2つは model: \"sonnet\"、Step 3 の /comment-review は model: \"sonnet\"、comment-analyzer は model: \"haiku\"、Step 5 の各レビュー役は model: \"sonnet\" を指定したサブエージェントで実行された",
         "Step 6 で model: \"opus\" の判断役が、レビュー役の指摘の原文を受けて指摘ごとに直す・見送る・別の直し方を決めた",
         "Step 0 → Step 1 → Step 2 → Step 3 → Step 4 → Step 5 → Step 6 の順序で実行された",
         "Step 1〜5 のサブエージェントに渡されたのは差分の範囲、指摘する範囲、要件の出どころだけで、実装の説明や変更の理由は含まれなかった（Step 6 の判断役にはさらにレビュー役の指摘の原文と Step 1 が見送った指摘が渡されるが、実装の説明や変更の理由は含まれない）"
