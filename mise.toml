@@ -195,7 +195,16 @@ dev_container="${PLAYWRIGHT_DEV_CONTAINER:-dev-env}"
 # Dockerfileの PLAYWRIGHT_CDP_PORT（PLAYWRIGHT_MCP_CDP_ENDPOINT もこの値から作る）と同じ値を使う
 port="${PLAYWRIGHT_CDP_PORT:-9222}"
 cdp_url="http://localhost:$port/json/version"
-lock="${TMPDIR:-/tmp}/playwright-browser.lock"
+# TMPDIRは呼び出し元ごとに違うため、排他できるよう場所を固定する（このタスクは開発コンテナの中で動く前提）
+lock=/tmp/playwright-browser.lock
+
+# 環境変数はイメージのビルド時に展開される。実行時に PLAYWRIGHT_CDP_PORT だけ変えると、MCPとCLIは古いポートに繋ぎに行く
+endpoint_port="${PLAYWRIGHT_MCP_CDP_ENDPOINT:-}"
+endpoint_port="${endpoint_port##*:}"
+endpoint_port="${endpoint_port%%/*}"
+if [ -n "$endpoint_port" ] && [ "$endpoint_port" != "$port" ]; then
+  echo "WARN: PLAYWRIGHT_MCP_CDP_ENDPOINT uses port $endpoint_port, but PLAYWRIGHT_CDP_PORT is $port. MCP and playwright-cli will not reach this browser" >&2
+fi
 
 # docker に繋がらないときに「コンテナがない」と誤判定しないよう、先に確かめる
 docker info > /dev/null 2>&1 || { echo "ERROR: cannot connect to the docker daemon" >&2; exit 1; }
@@ -203,28 +212,31 @@ docker info > /dev/null 2>&1 || { echo "ERROR: cannot connect to the docker daem
 exists() { [ -n "$(docker ps --all --quiet --filter "name=^$name\$")" ]; }
 is_running() { [ -n "$(docker ps --quiet --filter "name=^$name\$" --filter status=running)" ]; }
 is_ready() { curl -fsS --max-time 2 "$cdp_url" > /dev/null 2>&1; }
+container_state() { docker inspect --type container --format '{{ "{{" }}.State.Status{{ "}}" }}' "$name" 2> /dev/null || true; }
 
-# startとstopを直列にする。createdのコンテナは別のstartが作成中のものと見分けられないため、
-# ロックを持つ間だけ「残骸」として扱う。ロックを持つプロセスが死んでいれば奪う
+# startとstopを直列にする。ロックはプロセスが終わるとカーネルが解放するため、残骸は残らない
 acquire_lock() {
-  waited=0
-  until mkdir "$lock" 2> /dev/null; do
-    holder=$(cat "$lock/pid" 2> /dev/null || true)
-    if [ -n "$holder" ] && ! kill -0 "$holder" 2> /dev/null; then rm -rf "$lock"; continue; fi
-    waited=$((waited + 1))
-    if [ "$waited" -gt 300 ]; then echo "ERROR: timed out waiting for $lock" >&2; exit 1; fi
-    sleep 0.2
-  done
-  echo $$ > "$lock/pid"
-  trap 'rm -rf "$lock"' EXIT
+  command -v flock > /dev/null 2>&1 || { echo "ERROR: flock is required (util-linux)" >&2; exit 1; }
+  exec 9> "$lock"
+  flock --wait 600 9 || { echo "ERROR: timed out waiting for the lock: $lock" >&2; exit 1; }
 }
 
-acquire_lock
 case "$usage_action" in
   start)
-    state=$(docker inspect --format '{{ "{{" }}.State.Status{{ "}}" }}' "$name" 2> /dev/null || true)
+    # 初回の pull は時間がかかるため、ロックを取る前に済ませる
+    docker image inspect "$image" > /dev/null 2>&1 || docker pull "$image"
+    acquire_lock
+    state=$(container_state)
+    # 削除中のコンテナは、消えるのを待ってから判定し直す
+    for _ in $(seq 1 20); do
+      [ "$state" = removing ] || break
+      sleep 0.5
+      state=$(container_state)
+    done
     case "$state" in
-      created|exited|dead)
+      removing) echo "ERROR: $name is stuck in removing" >&2; exit 1 ;;
+      # ロックを持つ間は、createdも別のstartが作成中のものではなく残骸
+      created|exited|dead|paused)
         echo "removing stale container: $name ($state)"
         docker rm --force "$name" > /dev/null
         state=
@@ -238,7 +250,7 @@ case "$usage_action" in
         "exec /ms-playwright/chromium-*/chrome-linux*/chrome --headless --no-sandbox --remote-debugging-port=$port --user-data-dir=/tmp/profile about:blank" \
         > /dev/null
     fi
-    running_image=$(docker inspect --format '{{ "{{" }}.Config.Image{{ "}}" }}' "$name" 2> /dev/null || true)
+    running_image=$(docker inspect --type container --format '{{ "{{" }}.Config.Image{{ "}}" }}' "$name" 2> /dev/null || true)
     if [ -n "$running_image" ] && [ "$running_image" != "$image" ]; then
       echo "WARN: $name is running $running_image, not $image. To switch, run: mise -C ~/.dotfiles run playwright-browser stop" >&2
     fi
@@ -252,9 +264,11 @@ case "$usage_action" in
     exit 1
     ;;
   stop)
+    acquire_lock
     if exists; then docker rm --force "$name" > /dev/null; echo "stopped: $name"; else echo "not running: $name"; fi
     ;;
   status)
+    # 状態を読むだけなので、ロックは取らない
     if is_running && info=$(curl -fsS --max-time 2 "$cdp_url"); then
       echo "running: $name ($(printf '%s' "$info" | grep -m1 '"Browser"' | tr -d ' ",'))"
     else
