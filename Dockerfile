@@ -120,6 +120,10 @@ ENV LANGUAGE=$LANG
 ENV LC_ALL=$LANG
 ENV TZ=Asia/Tokyo
 
+# aptで入るパッケージ（Chromeが依存するsystemdなど）が、GID 999のシステムグループを先に作ることがある。衝突しないよう、dockerグループをaptより前に作る
+RUN groupadd docker --gid "${DKID}" \
+    && usermod -aG docker "${UNAME}"
+
 # hadolint ignore=DL3008
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -189,9 +193,6 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         > /etc/apt/sources.list.d/google-chrome.sources \
     && apt-get update \
     && apt-get install -y --no-install-recommends google-chrome-stable
-
-RUN groupadd docker --gid "${DKID}" \
-    && usermod -aG docker "${UNAME}"
 
 USER ${UNAME}
 ENV  HOME="/home/${UNAME}"
