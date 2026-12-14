@@ -130,12 +130,36 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         ca-certificates \
         curl \
         dnsutils \
+        fonts-liberation \
+        fonts-noto-cjk \
+        fonts-noto-color-emoji \
         git \
         less \
+        libasound2t64 \
+        libatk-bridge2.0-0t64 \
+        libatk1.0-0t64 \
+        libatspi2.0-0t64 \
+        libcairo2 \
+        libcups2t64 \
+        libdbus-1-3 \
+        libdrm2 \
+        libgbm1 \
+        libglib2.0-0t64 \
         libgmp10 \
         libicu78 \
         libmagic1 \
+        libnspr4 \
+        libnss3 \
+        libpango-1.0-0 \
         libpq5 \
+        libx11-6 \
+        libxcb1 \
+        libxcomposite1 \
+        libxdamage1 \
+        libxext6 \
+        libxfixes3 \
+        libxkbcommon0 \
+        libxrandr2 \
         locales \
         lsof \
         make \
@@ -153,6 +177,17 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         zip \
         zsh \
     && locale-gen --purge $LANG
+
+# Google ChromeはPlaywrightのchromeチャンネル（Playwright MCPの既定）が使う。aptリポジトリはamd64・arm64の両方を配布している
+# hadolint ignore=DL3008
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    install -d -m 0755 /etc/apt/keyrings \
+    && curl -fsSL https://dl.google.com/linux/linux_signing_key.pub -o /etc/apt/keyrings/google-chrome.asc \
+    && printf 'Types: deb\nURIs: https://dl.google.com/linux/chrome/deb/\nSuites: stable\nComponents: main\nSigned-By: /etc/apt/keyrings/google-chrome.asc\n' \
+        > /etc/apt/sources.list.d/google-chrome.sources \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends google-chrome-stable
 
 RUN groupadd docker --gid "${DKID}" \
     && usermod -aG docker "${UNAME}"

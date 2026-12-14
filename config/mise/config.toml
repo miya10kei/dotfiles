@@ -3,6 +3,8 @@ ASDF_LUA_LUAROCKS_VERSION = "3.13.0"
 # rust(rustup) の実体は既定で ~/.cargo, ~/.rustup に置かれ、devenv イメージの ~/.local 持ち越しから漏れるため ~/.local 配下へ寄せる
 CARGO_HOME  = "{{env.HOME}}/.local/share/cargo"
 RUSTUP_HOME = "{{env.HOME}}/.local/share/rustup"
+# Playwrightのブラウザは既定で ~/.cache/ms-playwright に入るが、イメージのビルドで ~/.cache を消すため ~/.local 配下へ寄せる
+PLAYWRIGHT_BROWSERS_PATH = "{{env.HOME}}/.local/share/playwright"
 
 [plugins]
 lua = "https://github.com/mise-plugins/mise-lua.git"
@@ -60,6 +62,7 @@ tree-sitter = "latest"
 
 # npm packages
 "npm:ccstatusline" = "latest"
+"npm:playwright"   = "latest"
 "npm:pnpm"         = "latest"
 # @twilio/cli-core 9.0.0 だけ trusted publisher で公開され、9.0.1 以降はトークン公開に戻ったため no-downgrade に掛かる (provenance は twilio/twilio-cli-core の main で確認済み)
 # 除外は twilio-cli 7.3.0 が依存する版に限定している。twilio-cli が新しい cli-core に上がったら除外する版も更新する
@@ -142,7 +145,17 @@ run         = "gh extension install dlvhdr/gh-dash"
 
 [tasks.install-bins]
 description = "Install all script-based tools"
-depends     = ["install-claude-code", "install-coderabbit", "install-gh-extensions", "install-session-manager"]
+depends = [
+  "install-claude-code",
+  "install-coderabbit",
+  "install-gh-extensions",
+  "install-playwright-browsers",
+  "install-session-manager",
+]
+
+[tasks.install-playwright-browsers]
+description = "Install Chromium for Playwright (system libraries are installed by the Dockerfile)"
+run         = "playwright install chromium"
 
 [tasks.install-plugins]
 description = "Install neovim plugins via lazy.nvim"
