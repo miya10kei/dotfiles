@@ -10,7 +10,7 @@ allowed-tools: Bash(playwright-cli:*) Bash(npx playwright:*) Bash(npx --no-insta
 
 ## この環境の前提（dotfiles）
 
-ブラウザは開発コンテナに入っていない。Playwright公式イメージのコンテナ `playwright` が、開発コンテナとネットワークを共有し、CDPを `localhost:9222` で待ち受ける。`~/.playwright/cli.config.json` が接続先（`browser.cdpEndpoint`）と分離（`browser.isolated`）を指定するため、`playwright-cli open` や `-s=<name>` はそのまま使え、セッションごとにCookie・タブが分かれる。
+ブラウザは開発コンテナに入っていない。Playwright公式イメージのコンテナ `playwright` が、開発コンテナとネットワークを共有し、CDPを `localhost` の `PLAYWRIGHT_CDP_PORT`（既定 9222）で待ち受ける。`~/.playwright/cli.config.json` が接続先（`browser.cdpEndpoint`）と分離（`browser.isolated`）を指定するため、`playwright-cli open` や `-s=<name>` はそのまま使え、セッションごとにCookie・タブが分かれる。
 
 使う前にコンテナを起動する（動いていれば何もしない）。
 
@@ -18,7 +18,7 @@ allowed-tools: Bash(playwright-cli:*) Bash(npx playwright:*) Bash(npx --no-insta
 mise -C ~/.dotfiles run playwright-browser start
 ```
 
-- `ECONNREFUSED ... 9222` が出たら、コンテナが動いていない。上のコマンドで起動する。手元にブラウザを入れる（`playwright-cli install-browser`、`npx playwright install`）ことはしない
+- `ECONNREFUSED` が出たら、コンテナが動いていない。上のコマンドで起動する。手元にブラウザを入れる（`playwright-cli install-browser`、`npx playwright install`）ことはしない
 - ブラウザは別コンテナで動くため、開く先のサーバーは開発コンテナの `localhost` で待ち受けていればよい（例: `python3 -m http.server`）。`--headed` は使えない
 - `playwright-cli close` はセッションを閉じるだけで、コンテナは残る。使い終わって止めるときだけ `mise -C ~/.dotfiles run playwright-browser stop` を実行する
 

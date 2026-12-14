@@ -185,7 +185,7 @@ fi
 """
 
 [tasks.playwright-browser]
-description = "Playwright用のブラウザコンテナ（公式イメージのChromium）を1つだけ起動・停止・確認する。開発コンテナとネットワークを共有し、CDPを localhost:9222（PLAYWRIGHT_CDP_PORT）で待ち受ける"
+description = "Playwright用のブラウザコンテナ（公式イメージのChromium）を1つだけ起動・停止・確認する。開発コンテナとネットワークを共有し、CDPを localhost の PLAYWRIGHT_CDP_PORT（既定 9222）で待ち受ける。開発コンテナの中で実行する（flock が要る）"
 usage = 'arg "<action>" help="start | stop | status" { choices "start" "stop" "status" }'
 run = '''
 set -eu
