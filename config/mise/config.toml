@@ -154,7 +154,7 @@ depends = [
 ]
 
 [tasks.install-playwright-browsers]
-description = "Install Chromium for Playwright (system libraries are installed by the Dockerfile)"
+description = "Install Chromium for Playwright (headless launches use it; Chrome and system libraries come from the Dockerfile)"
 run         = "playwright install chromium"
 
 [tasks.install-plugins]
