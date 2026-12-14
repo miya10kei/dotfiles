@@ -43,6 +43,21 @@ adb exec-out screencap -p > screen.png
 
 エミュレータからホストの `127.0.0.1` へは `10.0.2.2` で届く（dev-envは `--net=host`）。入れるのは `platform-tools`、`emulator`、`platforms;android-37.0`、`build-tools;37.0.0`、`ndk;27.1.12297006`、`system-images;android-36;google_apis;x86_64` で、AVDは `kura`。
 
+## Playwrightのブラウザ
+
+ブラウザは開発コンテナに入れず、Playwright公式イメージのコンテナ `playwright` を1つだけ起動し、CDPで接続する。コンテナは開発コンテナとネットワークを共有するため、ブラウザから開発コンテナの `localhost` のサーバーを開ける。
+
+```bash
+mise -C ~/.dotfiles run playwright-browser start   # 動いていれば何もしない
+mise -C ~/.dotfiles run playwright-browser status
+mise -C ~/.dotfiles run playwright-browser stop    # コンテナごと消える
+```
+
+- イメージの版は `PLAYWRIGHT_IMAGE`、開発コンテナの名前（既定は `dev-env`）は `PLAYWRIGHT_DEV_CONTAINER` で変える
+- 接続先は、MCPとplaywright-cliの両方が読む環境変数（Dockerfileの `PLAYWRIGHT_MCP_CDP_ENDPOINT`・`PLAYWRIGHT_MCP_ISOLATED`）と、`~/.playwright/cli.config.json`（`config/playwright/` から配置）で決める。`isolated` により、セッションごとにタブとCookieが分かれる
+- コンテナが動いていないときは、手元でブラウザを起動せず `ECONNREFUSED` で失敗する
+- skillは `playwright-cli install --skills` の出力（`config/claude/skills/playwright-cli/`）に、この環境の前提を足したもの。playwright-cliの版を上げたら、同じコマンドで出し直して差分を取り込む
+
 ## macOSホストの初期設定
 
 ```bash

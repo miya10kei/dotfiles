@@ -165,6 +165,13 @@ COPY --from=mise --chown="${UNAME}:${GNAME}" "${HOME}/out/" /
 ENV PATH="${HOME}/.local/bin:${PATH}"
 ENV MISE_DATA_DIR="${HOME}/.local/share/mise"
 
+# Playwrightのブラウザは開発コンテナではなく、公式イメージのコンテナ（mise -C ~/.dotfiles run playwright-browser start）で動かす
+# MCPとplaywright-cliの両方がこの環境変数を読む。ブラウザが動いていないときは、手元で起動せず接続エラーになる
+ENV PLAYWRIGHT_MCP_CDP_ENDPOINT="http://localhost:9222"
+ENV PLAYWRIGHT_MCP_ISOLATED="true"
+# playwright-cli install などがブラウザを手元に取ってこないようにする
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD="1"
+
 # 単一ファイルのbind mountはgit pull等でinodeが置き換わると追従しないため、マウントされる~/.dotfiles配下へのsymlinkにする
 RUN ln -fns "${HOME}/.dotfiles/.zshrc" "${HOME}/.zshrc"
 

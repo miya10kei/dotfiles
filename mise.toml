@@ -10,33 +10,34 @@ min_version = "2026.9.13"
 task.run_auto_install = false
 
 [dotfiles]
-"~/.config/aws"            = { source = "config/aws" }
-"~/.config/ccstatusline"   = { source = "config/ccstatusline" }
-"~/.config/claude"         = { source = "config/claude" }
-"~/.config/eas-cli-nodejs" = { source = "data-volume/eas-cli" }
-"~/.config/git/hooks"      = { source = "config/git/hooks" }
-"~/.config/gws"            = { source = "config/gws" }
-"~/.config/herdr"          = { source = "config/herdr" }
-"~/.config/mise"           = { source = "config/mise" }
-"~/.config/npm"            = { source = "config/npm" }
-"~/.config/nvim"           = { source = "config/nvim" }
-"~/.config/pip"            = { source = "config/pip" }
-"~/.config/sheldon"        = { source = "config/sheldon" }
-"~/.config/starship.toml"  = { source = "config/starship.toml" }
-"~/.config/taplo"          = { source = "config/taplo" }
-"~/.config/uv"             = { source = "config/uv" }
-"~/.config/yamlfmt"        = { source = "config/yamlfmt" }
-"~/.config/yamllint"       = { source = "config/yamllint" }
-"~/.editorconfig"          = { source = ".editorconfig" }
-"~/.expo"                  = { source = "data-volume/expo" }
-"~/.gitattributes"         = { mode = "absent" }
-"~/.gitconfig"             = { source = ".gitconfig" }
-"~/.gnupg"                 = { source = "data-volume/gpg" }
-"~/.local/share/zoxide"    = { source = "data-volume/zoxide" }
-"~/.markdownlint.jsonc"    = { source = ".markdownlint.jsonc" }
-"~/.markdownlintrc"        = { mode = "absent" }
-"~/.password-store"        = { source = "data-volume/pass" }
-"~/.zsh_history"           = { source = "data-volume/zsh-history/.zsh_history" }
+"~/.config/aws"                 = { source = "config/aws" }
+"~/.config/ccstatusline"        = { source = "config/ccstatusline" }
+"~/.config/claude"              = { source = "config/claude" }
+"~/.config/eas-cli-nodejs"      = { source = "data-volume/eas-cli" }
+"~/.config/git/hooks"           = { source = "config/git/hooks" }
+"~/.config/gws"                 = { source = "config/gws" }
+"~/.config/herdr"               = { source = "config/herdr" }
+"~/.config/mise"                = { source = "config/mise" }
+"~/.config/npm"                 = { source = "config/npm" }
+"~/.config/nvim"                = { source = "config/nvim" }
+"~/.config/pip"                 = { source = "config/pip" }
+"~/.config/sheldon"             = { source = "config/sheldon" }
+"~/.config/starship.toml"       = { source = "config/starship.toml" }
+"~/.config/taplo"               = { source = "config/taplo" }
+"~/.config/uv"                  = { source = "config/uv" }
+"~/.config/yamlfmt"             = { source = "config/yamlfmt" }
+"~/.config/yamllint"            = { source = "config/yamllint" }
+"~/.editorconfig"               = { source = ".editorconfig" }
+"~/.expo"                       = { source = "data-volume/expo" }
+"~/.gitattributes"              = { mode = "absent" }
+"~/.gitconfig"                  = { source = ".gitconfig" }
+"~/.gnupg"                      = { source = "data-volume/gpg" }
+"~/.local/share/zoxide"         = { source = "data-volume/zoxide" }
+"~/.markdownlint.jsonc"         = { source = ".markdownlint.jsonc" }
+"~/.markdownlintrc"             = { mode = "absent" }
+"~/.password-store"             = { source = "data-volume/pass" }
+"~/.playwright/cli.config.json" = { source = "config/playwright/cli.config.json" }
+"~/.zsh_history"                = { source = "data-volume/zsh-history/.zsh_history" }
 
 # symlinkだけでは表せない配置。pre-dotfilesはsymlinkの配置に依存しないため、配置が競合で失敗しても実行される
 [bootstrap.hooks.pre-dotfiles]
@@ -182,6 +183,51 @@ if [ ! -d "$avd_home/kura.avd" ]; then
   echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --name kura --package "$system_image" --device pixel_6
 fi
 """
+
+[tasks.playwright-browser]
+description = "Playwright用のブラウザコンテナ（公式イメージのChromium）を1つだけ起動・停止・確認する。開発コンテナとネットワークを共有し、CDPを localhost:9222 で待ち受ける"
+usage = 'arg "<action>" help="start | stop | status" { choices "start" "stop" "status" }'
+run = '''
+set -eu
+name=playwright
+image="${PLAYWRIGHT_IMAGE:-mcr.microsoft.com/playwright:v1.65.2-noble}"
+dev_container="${PLAYWRIGHT_DEV_CONTAINER:-dev-env}"
+port=9222
+cdp_url="http://localhost:$port/json/version"
+
+# 起動の競合（同時に2回呼ばれた）でも、名前が固定のため2つ目は作られない
+is_running() { [ -n "$(docker ps --quiet --filter "name=^$name\$" --filter status=running)" ]; }
+exists() { [ -n "$(docker ps --all --quiet --filter "name=^$name\$")" ]; }
+is_ready() { curl -fsS --max-time 2 "$cdp_url" > /dev/null 2>&1; }
+
+case "$usage_action" in
+  start)
+    if ! exists; then
+      # 開発コンテナと同じネットワークに入れるため、ブラウザから開発コンテナの localhost のサーバーを開ける
+      # --no-sandbox はコンテナ自体が隔離の境界のため。公式イメージのChromiumのパスはアーキごとに違うため glob で解決する
+      docker run --detach --rm --name "$name" --init --ipc=host --network "container:$dev_container" "$image" sh -c \
+        "exec /ms-playwright/chromium-*/chrome-linux*/chrome --headless --no-sandbox --remote-debugging-port=$port --user-data-dir=/tmp/profile about:blank" \
+        > /dev/null 2>&1 || exists || { echo "ERROR: failed to start $name (is $dev_container running?)" >&2; exit 1; }
+    fi
+    for _ in $(seq 1 60); do
+      if is_ready; then echo "running: $name ($image) -> $cdp_url"; exit 0; fi
+      sleep 0.5
+    done
+    echo "ERROR: $name is not answering on $cdp_url. If $dev_container was recreated, run: mise -C ~/.dotfiles run playwright-browser stop" >&2
+    exit 1
+    ;;
+  stop)
+    if is_running; then docker stop "$name" > /dev/null; echo "stopped: $name"; else echo "not running: $name"; fi
+    ;;
+  status)
+    if is_running && is_ready; then
+      echo "running: $name ($(curl -fsS --max-time 2 "$cdp_url" | grep -m1 '"Browser"' | tr -d ' ",'))"
+    else
+      echo "not running: $name"
+    fi
+    ;;
+esac
+'''
 
 [tasks.backup-sshkey]
 description = "SSH鍵をバックアップする（鍵がなければ何もしない）"
