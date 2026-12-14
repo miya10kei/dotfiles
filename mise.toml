@@ -195,9 +195,11 @@ dev_container="${PLAYWRIGHT_DEV_CONTAINER:-dev-env}"
 port=9222
 cdp_url="http://localhost:$port/json/version"
 
-# 起動の競合（同時に2回呼ばれた）でも、名前が固定のため2つ目は作られない
-is_running() { [ -n "$(docker ps --quiet --filter "name=^$name\$" --filter status=running)" ]; }
+# docker に繋がらないときに「コンテナがない」と誤判定しないよう、先に確かめる
+docker info > /dev/null 2>&1 || { echo "ERROR: cannot connect to the docker daemon" >&2; exit 1; }
+
 exists() { [ -n "$(docker ps --all --quiet --filter "name=^$name\$")" ]; }
+is_running() { [ -n "$(docker ps --quiet --filter "name=^$name\$" --filter status=running)" ]; }
 is_ready() { curl -fsS --max-time 2 "$cdp_url" > /dev/null 2>&1; }
 
 case "$usage_action" in
@@ -205,23 +207,34 @@ case "$usage_action" in
     if ! exists; then
       # 開発コンテナと同じネットワークに入れるため、ブラウザから開発コンテナの localhost のサーバーを開ける
       # --no-sandbox はコンテナ自体が隔離の境界のため。公式イメージのChromiumのパスはアーキごとに違うため glob で解決する
-      docker run --detach --rm --name "$name" --init --ipc=host --network "container:$dev_container" "$image" sh -c \
-        "exec /ms-playwright/chromium-*/chrome-linux*/chrome --headless --no-sandbox --remote-debugging-port=$port --user-data-dir=/tmp/profile about:blank" \
-        > /dev/null 2>&1 || exists || { echo "ERROR: failed to start $name (is $dev_container running?)" >&2; exit 1; }
+      # 同時に2回呼ばれても名前が固定のため2つ目は作られない。名前の衝突以外の失敗は、docker のエラーをそのまま出す
+      if ! err=$(docker run --detach --rm --name "$name" --init --ipc=host --network "container:$dev_container" "$image" sh -c \
+        "exec /ms-playwright/chromium-*/chrome-linux*/chrome --headless --no-sandbox --remote-debugging-port=$port --user-data-dir=/tmp/profile about:blank" 2>&1 > /dev/null); then
+        case "$err" in
+          *"is already in use"*) ;;
+          *) printf '%s\n' "$err" >&2; exit 1 ;;
+        esac
+      fi
+    fi
+    running_image=$(docker inspect --format '{{ "{{" }}.Config.Image{{ "}}" }}' "$name" 2> /dev/null || true)
+    if [ -n "$running_image" ] && [ "$running_image" != "$image" ]; then
+      echo "WARN: $name is running $running_image, not $image. To switch, run: mise -C ~/.dotfiles run playwright-browser stop" >&2
     fi
     for _ in $(seq 1 60); do
-      if is_ready; then echo "running: $name ($image) -> $cdp_url"; exit 0; fi
+      if is_running && is_ready; then echo "running: $name (${running_image:-$image}) -> $cdp_url"; exit 0; fi
+      # --rm のためChromiumが起動直後に落ちるとコンテナごと消える。消えたら待たずに失敗にする
+      if ! exists; then echo "ERROR: $name exited right after start. Run it by hand to see why: docker run --rm --network container:$dev_container $image" >&2; exit 1; fi
       sleep 0.5
     done
-    echo "ERROR: $name is not answering on $cdp_url. If $dev_container was recreated, run: mise -C ~/.dotfiles run playwright-browser stop" >&2
+    echo "ERROR: $name is not answering on $cdp_url. Run: mise -C ~/.dotfiles run playwright-browser stop" >&2
     exit 1
     ;;
   stop)
-    if is_running; then docker stop "$name" > /dev/null; echo "stopped: $name"; else echo "not running: $name"; fi
+    if exists; then docker rm --force "$name" > /dev/null; echo "stopped: $name"; else echo "not running: $name"; fi
     ;;
   status)
-    if is_running && is_ready; then
-      echo "running: $name ($(curl -fsS --max-time 2 "$cdp_url" | grep -m1 '"Browser"' | tr -d ' ",'))"
+    if is_running && info=$(curl -fsS --max-time 2 "$cdp_url"); then
+      echo "running: $name ($(printf '%s' "$info" | grep -m1 '"Browser"' | tr -d ' ",'))"
     else
       echo "not running: $name"
     fi

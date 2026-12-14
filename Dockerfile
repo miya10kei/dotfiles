@@ -169,7 +169,7 @@ ENV MISE_DATA_DIR="${HOME}/.local/share/mise"
 # MCPとplaywright-cliの両方がこの環境変数を読む。ブラウザが動いていないときは、手元で起動せず接続エラーになる
 ENV PLAYWRIGHT_MCP_CDP_ENDPOINT="http://localhost:9222"
 ENV PLAYWRIGHT_MCP_ISOLATED="true"
-# playwright-cli install などがブラウザを手元に取ってこないようにする
+# playwright-cli install などがブラウザを手元に取ってこないようにする。npm install時のダウンロードにも効くため、開発コンテナ内のPlaywrightのテストを手元のブラウザで動かすときは、実行時に PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD= で外す
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD="1"
 
 # 単一ファイルのbind mountはgit pull等でinodeが置き換わると追従しないため、マウントされる~/.dotfiles配下へのsymlinkにする
