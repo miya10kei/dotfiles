@@ -141,8 +141,8 @@ if [ ! -c /dev/kvm ] || [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then echo "skip:
 
 sdk="${ANDROID_HOME:-$HOME/.dotfiles/data-volume/android-sdk}"
 avd_home="${ANDROID_AVD_HOME:-$sdk/avd}"
-cmdline_tools_zip=commandlinetools-linux-16111833_latest.zip
-cmdline_tools_sha1=e025545c62a8e64c7559119566a569fb1dec5f60
+cmdline_tools_zip=commandlinetools-linux-17093898_latest.zip
+cmdline_tools_sha1=004febf4fc1c08a429c3a8bb9811ce5b48c69652
 system_image='system-images;android-36;google_apis;x86_64'
 
 if [ ! -x "$sdk/cmdline-tools/latest/bin/sdkmanager" ]; then
