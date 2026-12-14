@@ -154,8 +154,19 @@ depends = [
 ]
 
 [tasks.install-playwright-browsers]
-description = "Install Chromium for Playwright (headless launches use it; Chrome and system libraries come from the Dockerfile)"
-run         = "playwright install chromium"
+description = "Install Chromium for Playwright and link it as ~/.local/bin/chromium (system libraries come from the Dockerfile)"
+# Playwright MCPは自分で固定したPlaywrightの版が要るChromiumのリビジョンを探すため、npm:playwrightの版とずれると見つけられない。
+# リビジョンとアーキテクチャを含まない固定のパスを、PLAYWRIGHT_MCP_EXECUTABLE_PATHで渡せるようにする
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+playwright install chromium
+chromium=""
+for candidate in "$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux*/chrome; do chromium="$candidate"; done
+[ -x "$chromium" ]
+mkdir -p "$HOME/.local/bin"
+ln -sfn "$chromium" "$HOME/.local/bin/chromium"
+'''
 
 [tasks.install-plugins]
 description = "Install neovim plugins via lazy.nvim"

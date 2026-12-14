@@ -120,10 +120,6 @@ ENV LANGUAGE=$LANG
 ENV LC_ALL=$LANG
 ENV TZ=Asia/Tokyo
 
-# aptで入るパッケージ（Chromeが依存するsystemdなど）が、GID 999のシステムグループを先に作ることがある。衝突しないよう、dockerグループをaptより前に作る
-RUN groupadd docker --gid "${DKID}" \
-    && usermod -aG docker "${UNAME}"
-
 # hadolint ignore=DL3008
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -182,17 +178,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         zsh \
     && locale-gen --purge $LANG
 
-# Google ChromeはPlaywrightのchromeチャンネル（Playwright MCPの既定）が使う。aptリポジトリはamd64・arm64の両方を配布している
-# インストール後は、debのpostinstが同名のgoogle-chrome.sourcesを上書きする（重複せず、apt-get updateも通る）
-# hadolint ignore=DL3008
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    install -d -m 0755 /etc/apt/keyrings \
-    && curl -fsSL https://dl.google.com/linux/linux_signing_key.pub -o /etc/apt/keyrings/google-chrome.asc \
-    && printf 'Types: deb\nURIs: https://dl.google.com/linux/chrome/deb/\nSuites: stable\nComponents: main\nSigned-By: /etc/apt/keyrings/google-chrome.asc\n' \
-        > /etc/apt/sources.list.d/google-chrome.sources \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends google-chrome-stable
+RUN groupadd docker --gid "${DKID}" \
+    && usermod -aG docker "${UNAME}"
 
 USER ${UNAME}
 ENV  HOME="/home/${UNAME}"
@@ -203,6 +190,10 @@ ENV PATH="${HOME}/.local/bin:${PATH}"
 ENV MISE_DATA_DIR="${HOME}/.local/share/mise"
 # config/mise/config.tomlの[env]と同じ値。mise activateを通らないプロセス（docker exec・herdrなど）でもブラウザを見つけられるようにする
 ENV PLAYWRIGHT_BROWSERS_PATH="${HOME}/.local/share/playwright"
+# Playwright MCPは既定でGoogle Chromeを使う。このコンテナにはChromeがなく画面もないため、Chromium（install-playwright-browsersが作るリンク）をheadlessで使わせる
+ENV PLAYWRIGHT_MCP_BROWSER=chromium
+ENV PLAYWRIGHT_MCP_EXECUTABLE_PATH="${HOME}/.local/bin/chromium"
+ENV PLAYWRIGHT_MCP_HEADLESS=true
 
 # 単一ファイルのbind mountはgit pull等でinodeが置き換わると追従しないため、マウントされる~/.dotfiles配下へのsymlinkにする
 RUN ln -fns "${HOME}/.dotfiles/.zshrc" "${HOME}/.zshrc"
