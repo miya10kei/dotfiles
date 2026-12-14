@@ -179,6 +179,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     && locale-gen --purge $LANG
 
 # Google ChromeはPlaywrightのchromeチャンネル（Playwright MCPの既定）が使う。aptリポジトリはamd64・arm64の両方を配布している
+# インストール後は、debのpostinstが同名のgoogle-chrome.sourcesを上書きする（重複せず、apt-get updateも通る）
 # hadolint ignore=DL3008
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -199,6 +200,8 @@ COPY --from=mise --chown="${UNAME}:${GNAME}" "${HOME}/out/" /
 
 ENV PATH="${HOME}/.local/bin:${PATH}"
 ENV MISE_DATA_DIR="${HOME}/.local/share/mise"
+# config/mise/config.tomlの[env]と同じ値。mise activateを通らないプロセス（docker exec・herdrなど）でもブラウザを見つけられるようにする
+ENV PLAYWRIGHT_BROWSERS_PATH="${HOME}/.local/share/playwright"
 
 # 単一ファイルのbind mountはgit pull等でinodeが置き換わると追従しないため、マウントされる~/.dotfiles配下へのsymlinkにする
 RUN ln -fns "${HOME}/.dotfiles/.zshrc" "${HOME}/.zshrc"
