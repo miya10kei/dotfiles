@@ -18,8 +18,8 @@ const PANE = {
 const LEDGER = [
   { minion: 'other', status: 'レビュー済み（マージ待ち）' },
   { minion: 'ci', status: 'CI待ち' },
-  { minion: 'dotfiles-status-mod-design', status: '作業中', pr: 'https://github.com/o/r/pull/12' },
-  { minion: 'dotfiles-status-mod-desig-review', status: '回答待ち' },
+  { minion: 'x'.repeat(26), status: '作業中', pr: 'https://github.com/o/r/pull/12' },
+  { minion: `${'x'.repeat(25)}-review`, status: '回答待ち' },
   { minion: 'busy', status: '作業中' },
   { minion: 'busy-review', status: '作業中' },
   { minion: 'done', status: '完了' },
