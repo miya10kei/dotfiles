@@ -87,16 +87,20 @@ const collect = async ($: any): Promise<Snapshot> => {
 
 export const register: Register = on => {
   let isCiel = false
+  let cancelPoll: (() => void) | null = null
 
   on('session.start', async ($, e, next) => {
+    cancelPoll?.()
+    cancelPoll = null
     isCiel = CIEL_CWD.test(e.cwd)
     if (isCiel) {
       await update($, snapshot, () => null)
       void collect($).then(s => update($, snapshot, () => s))
-      $.clock.every(POLL_MS, async () => {
+      const timer = $.clock.every(POLL_MS, async () => {
         const fresh = await collect($)
         await update($, snapshot, () => fresh)
       })
+      cancelPoll = () => timer.cancel()
       void $.ui.open({ id: PANE, title: 'ciel' })
     }
 
