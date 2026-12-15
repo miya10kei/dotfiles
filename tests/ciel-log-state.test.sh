@@ -76,6 +76,37 @@ run_hook notask "" '{"hook_event_name":"Stop","background_tasks":[]}'
 run_hook badname "Bad/../x" '{"hook_event_name":"Stop","background_tasks":[]}'
 [ -e "$workdir/badname" ] && fail "badname: 何か書いた"
 
+# 調査用の stop-input.jsonl（原因がわかったら、ciel-log-state.sh の関数と一緒に消す）
+SECRET='SECRET-BODY-xyz'
+assert_shape() { # <case名> <jq式>。stop-input.jsonl の1行目が式を満たす
+  local f="$workdir/$1/ciel-a.stop-input.jsonl"
+  [ -f "$f" ] || { fail "$1: stop-input.jsonl がない"; return; }
+  [ "$(wc -l <"$f")" -eq 1 ] || fail "$1: 行数が1でない"
+  [ "$(head -n 1 "$f" | jq -r "$2")" = true ] || fail "$1: 形が違う: $(cat "$f")"
+  grep -q "$SECRET" "$f" && fail "$1: 本文が入った"
+}
+
+run_hook shape_nokey ciel-a '{"hook_event_name":"Stop","last_assistant_message":"'$SECRET'"}'
+assert_shape shape_nokey '(.background_tasks.present == false) and (.session_crons.present == false) and (.keys == ["hook_event_name","last_assistant_message"])'
+assert_report shape_nokey "$SECRET"
+
+run_hook shape_empty ciel-a '{"hook_event_name":"Stop","background_tasks":[],"session_crons":null,"last_assistant_message":"'$SECRET'"}'
+assert_shape shape_empty '(.background_tasks | .present and .type == "array" and .length == 0 and .items == []) and (.session_crons | .present and .type == "null" and .length == null)'
+
+run_hook shape_items ciel-a '{"hook_event_name":"Stop","background_tasks":[{"id":"x","type":"shell","status":"running","command":"'$SECRET'"},"'$SECRET'"],"session_crons":[{"id":"c","prompt":"'$SECRET'"}],"last_assistant_message":"'$SECRET'"}'
+assert_shape shape_items '(.background_tasks.length == 2) and (.background_tasks.items == [{"type":"shell","status":"running"},{"type":"string","status":null}]) and (.session_crons.items == [{"type":null,"status":null}])'
+assert_no_report shape_items
+
+# Stop 以外では書かない
+run_hook shape_start ciel-a '{"hook_event_name":"SessionStart"}'
+[ -e "$workdir/shape_start/ciel-a.stop-input.jsonl" ] && fail "shape_start: Stop 以外で書いた"
+
+# 書けなくても exit 0 で、report.json は今までどおり書く
+logdir="$workdir/shape_ro"
+mkdir -p "$logdir/ciel-a.stop-input.jsonl"
+printf '%s' '{"hook_event_name":"Stop","last_assistant_message":"ro"}' | CIEL_TASK=ciel-a CIEL_LOG_DIR="$logdir" bash "$HOOK" || fail "shape_ro: exit が0でない"
+assert_report shape_ro ro
+
 # CIEL_LOG_DIR 未設定: 何も書かず exit 0
 (cd "$workdir" && printf '%s' '{"hook_event_name":"Stop"}' | env -u CIEL_LOG_DIR CIEL_TASK=ciel-a bash "$HOOK") || fail "nologdir: exit が0でない"
 compgen -G "$workdir/*.report.json" >/dev/null && fail "nologdir: report.json を書いた"
