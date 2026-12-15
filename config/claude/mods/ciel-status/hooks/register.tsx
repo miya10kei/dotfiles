@@ -1,17 +1,34 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { Minion, Question, Snapshot } from '../types'
+import type { Minion, QuestionGroup, Snapshot } from '../types'
 
 const PANE = 'ciel-status'
 const STATE_DIR = '/home/miya10kei/dev/ghq/github.com/miya10kei/ciel/state'
 const CIEL_CWD = /\/miya10kei\/ciel(\/|$)/
 const FINISHED = ['完了', '中断']
 const REVIEW_SUFFIX = '-review'
+const MINION_NAME_MAX_LENGTH = 32
 const POLL_MS = 5000
 
+// 端末のテーマに左右されず読めるように、背景と文字の色は両方とも指定する
+const BACKGROUND = '#161b2e'
+const INK = '#e6e9f5'
+const SUB = '#9aa3c7'
+const ALERT = '#ff6b4a'
+
+// 並び順もこの順。ここにない状態は OTHER にまとめる
+const STATUS_STYLES = [
+  { status: '回答待ち', mark: '●', color: ALERT },
+  { status: '作業中', mark: '▸', color: '#6ea8ff' },
+  { status: 'レビュー中', mark: '◆', color: '#2ec4b6' },
+  { status: 'CI待ち', mark: '○', color: '#e5c07b' },
+  { status: 'レビュー待ち', mark: '◇', color: '#c39bff' },
+]
+const OTHER = { status: 'それ以外', mark: '-', color: SUB }
+
 const snapshot = atom({ plugin: 'ciel-status', key: 'snapshot' } as const, null, {
-  shape: 'snapshot-1',
+  shape: 'snapshot-2',
 })
 
 type LedgerRow = { minion?: string; status?: string; pr?: string | null; request?: string }
@@ -26,7 +43,7 @@ type PendingRow = {
 const prNumber = (url: string | null | undefined) => {
   const m = /\/pull\/(\d+)/.exec(url ?? '')
 
-  return m ? `#${m[1]}` : '-'
+  return m ? `#${m[1]}` : ''
 }
 
 const readJson = async ($: any, name: string): Promise<unknown[]> => {
@@ -38,48 +55,72 @@ const readJson = async ($: any, name: string): Promise<unknown[]> => {
   return parsed
 }
 
+// 確認役の扱いは ciel の scripts/ciel_status_page.py と同じにする
 const toMinions = (rows: LedgerRow[]): Minion[] => {
-  const isActive = (r: LedgerRow) => !FINISHED.includes(r.status ?? '')
-  const active = rows.filter(isActive)
-  const names = new Set(active.map(r => r.minion))
-  const reviewing = new Set(
-    active
-      .filter(r => r.minion?.endsWith(REVIEW_SUFFIX) && r.status === '作業中')
-      .map(r => r.minion!.slice(0, -REVIEW_SUFFIX.length)),
+  const active = new Map(
+    rows.filter(r => !FINISHED.includes(r.status ?? '')).map(r => [r.minion ?? '?', r]),
   )
+  // 配下名は 32 文字までで、確認役の名前は前の部分が切り詰められる
+  const reviewerOf = new Map(
+    [...active.keys()]
+      .map(name => [name, name.slice(0, MINION_NAME_MAX_LENGTH - REVIEW_SUFFIX.length) + REVIEW_SUFFIX] as const)
+      .filter(([name, reviewer]) => name !== reviewer),
+  )
+  const reviewers = new Set(reviewerOf.values())
 
-  return active
-    .filter(r => !(r.minion?.endsWith(REVIEW_SUFFIX) && names.has(r.minion.slice(0, -REVIEW_SUFFIX.length))))
-    .map(r => ({
-      minion: r.minion ?? '?',
-      status: reviewing.has(r.minion ?? '') ? 'レビュー中' : (r.status ?? '?'),
-      pr: prNumber(r.pr),
-      request: r.request ?? '',
-    }))
+  return [...active]
+    .filter(([name]) => !reviewers.has(name))
+    .map(([name, row]) => {
+      const reviewer = active.get(reviewerOf.get(name) ?? '')
+      const status = (reviewer ?? row).status ?? '?'
+
+      return {
+        minion: name,
+        status: reviewer && status === '作業中' ? 'レビュー中' : status,
+        pr: prNumber(row.pr),
+        request: row.request ?? '',
+      }
+    })
 }
 
-const toQuestions = (rows: PendingRow[]): Question[] =>
-  rows
-    .map(r => ({
-      no: r.no ?? 0,
-      heading: r.minion || r.ticket || r.topic || '(なし)',
-      question: r.question ?? '',
-    }))
-    .sort((a, b) => a.no - b.no)
+const toHeading = (key: string, rows: PendingRow[]) => {
+  const ticket = rows.find(r => r.ticket)?.ticket
+  if (rows[0]?.minion) {
+    return ticket ? `${key}（${ticket}）` : key
+  }
+  const topic = rows[0]?.topic
+
+  return ticket && topic ? `${key}（${topic}）` : key
+}
+
+const toQuestionGroups = (rows: PendingRow[]): QuestionGroup[] => {
+  const groups = new Map<string, PendingRow[]>()
+  for (const r of [...rows].sort((a, b) => (a.no ?? 0) - (b.no ?? 0))) {
+    const key = r.minion || r.ticket || r.topic || '(なし)'
+    groups.set(key, [...(groups.get(key) ?? []), r])
+  }
+
+  return [...groups].map(([key, qs]) => ({
+    heading: toHeading(key, qs),
+    questions: qs.map(q => ({ no: q.no ?? 0, question: q.question ?? '' })),
+  }))
+}
 
 const collect = async ($: any): Promise<Snapshot> => {
   const d = new Date(await $.clock.now())
   const updatedAt = d.toTimeString().slice(0, 8)
   try {
     const minions = toMinions((await readJson($, 'ledger.json')) as LedgerRow[])
-    const questions = toQuestions((await readJson($, 'pending.json')) as PendingRow[])
+    const pending = (await readJson($, 'pending.json')) as PendingRow[]
+    const groups = toQuestionGroups(pending)
 
-    return { error: null, minions, questions, updatedAt }
+    return { error: null, minions, questionCount: pending.length, groups, updatedAt }
   } catch (err) {
     return {
       error: `state/ を読めません: ${err instanceof Error ? err.message : String(err)}`.slice(0, 200),
       minions: [],
-      questions: [],
+      questionCount: 0,
+      groups: [],
       updatedAt,
     }
   }
@@ -101,7 +142,7 @@ export const register: Register = on => {
         await update($, snapshot, () => fresh)
       })
       cancelPoll = () => timer.cancel()
-      void $.ui.open({ id: PANE, title: 'ciel' })
+      void $.ui.open({ id: PANE, title: 'ciel', backgroundColor: BACKGROUND })
     }
 
     return next(e)
@@ -114,37 +155,73 @@ export const register: Register = on => {
     const { Box, Text } = $.ui.resolve(e)
     const s = await read($, snapshot)
     if (s === null) {
-      return <Text dimColor>読み込み中…</Text>
+      return <Text color={SUB}>読み込み中…</Text>
     }
+    const sections = [...STATUS_STYLES, OTHER]
+      .map(style => ({
+        ...style,
+        minions: s.minions.filter(m => styleOf(m.status).status === style.status),
+      }))
+      .filter(section => section.minions.length > 0)
 
     return (
       <Box flexDirection="column">
-        <Text dimColor>
-          {s.updatedAt} 更新 / 配下 {s.minions.length} 件 / 問い {s.questions.length} 件
+        <Text color={SUB} wrap="truncate-end">
+          {s.updatedAt} 更新 · 配下 {s.minions.length} · お返事待ち {s.questionCount}
         </Text>
-        {s.error !== null && <Text color="red">{s.error}</Text>}
-        {s.minions.map(m => (
-          <Box flexDirection="column" key={m.minion}>
-            <Text bold>
-              {m.minion} [{m.status}] {m.pr}
-            </Text>
-            <Text dimColor wrap="truncate-end">
-              {'  '}
-              {m.request}
-            </Text>
-          </Box>
-        ))}
-        {s.questions.length > 0 && <Text bold>問い</Text>}
-        {groupByHeading(s.questions).map(([heading, qs]) => (
-          <Box flexDirection="column" key={heading}>
-            <Text underline>{heading}</Text>
-            {qs.map(q => (
-              <Text key={String(q.no)} wrap="truncate-end">
-                Q{q.no}. {q.question}
+        {s.error !== null && <Text color={ALERT}>{s.error}</Text>}
+        <Box flexDirection="column" overflowY="scroll">
+          {s.groups.length > 0 && (
+            <Box flexDirection="column" marginTop={1}>
+              <Text bold color={BACKGROUND} backgroundColor={ALERT}>
+                {' お返事待ち '}
               </Text>
-            ))}
-          </Box>
-        ))}
+              {s.groups.map(g => (
+                <Box flexDirection="column" key={g.heading}>
+                  <Text bold color={INK} wrap="truncate-end">
+                    {g.heading}
+                  </Text>
+                  {g.questions.map(q => (
+                    <Box paddingLeft={2} key={String(q.no)}>
+                      <Text color={INK} maxLines={2}>
+                        <Text bold color={ALERT}>
+                          Q{q.no}
+                        </Text>{' '}
+                        {q.question.replaceAll(' ', '\u00a0')}
+                      </Text>
+                    </Box>
+                  ))}
+                </Box>
+              ))}
+            </Box>
+          )}
+          {sections.map(section => (
+            <Box flexDirection="column" marginTop={1} key={section.status}>
+              <Text bold color={section.color}>
+                {section.mark} {section.status} {section.minions.length}
+              </Text>
+              {section.minions.map(m => (
+                <Box flexDirection="column" paddingLeft={2} key={m.minion}>
+                  <Box gap={1}>
+                    <Box flexShrink={1}>
+                      <Text bold color={INK} wrap="truncate-end">
+                        {m.minion}
+                      </Text>
+                    </Box>
+                    <Box flexShrink={0}>
+                      <Text color={section.color}>
+                        {[section.status === OTHER.status ? m.status : '', m.pr].filter(Boolean).join(' ')}
+                      </Text>
+                    </Box>
+                  </Box>
+                  <Text color={SUB} wrap="truncate-end">
+                    {m.request}
+                  </Text>
+                </Box>
+              ))}
+            </Box>
+          ))}
+        </Box>
       </Box>
     )
   })
@@ -160,20 +237,29 @@ export const register: Register = on => {
       return next(e)
     }
     const { Text } = $.ui.resolve(e)
+    if (s.error !== null) {
+      return (
+        <Text color="error" wrap="truncate-end">
+          ciel: {s.error} ({s.updatedAt})
+        </Text>
+      )
+    }
+    const waiting = s.minions.filter(m => m.status === '回答待ち').length
 
     return (
-      <Text dimColor wrap="truncate-end">
-        ciel: {s.error ?? `配下 ${s.minions.length} 件 / 問い ${s.questions.length} 件`} ({s.updatedAt})
+      <Text wrap="truncate-end">
+        ciel:{' '}
+        <Text bold={s.questionCount > 0} color={s.questionCount > 0 ? 'warning' : 'inactive'}>
+          お返事待ち {s.questionCount}
+        </Text>
+        <Text color="inactive">
+          {' '}
+          · 配下 {s.minions.length}
+          {waiting > 0 ? `（回答待ち ${waiting}）` : ''} · {s.updatedAt}
+        </Text>
       </Text>
     )
   })
 }
 
-const groupByHeading = (qs: Question[]): [string, Question[]][] => {
-  const map = new Map<string, Question[]>()
-  for (const q of qs) {
-    map.set(q.heading, [...(map.get(q.heading) ?? []), q])
-  }
-
-  return [...map.entries()]
-}
+const styleOf = (status: string) => STATUS_STYLES.find(st => st.status === status) ?? OTHER
