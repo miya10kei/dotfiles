@@ -187,7 +187,7 @@ export const register: Register = on => {
                         <Text bold color={ALERT}>
                           Q{q.no}
                         </Text>{' '}
-                        {q.question}
+                        {q.question.replaceAll(' ', '\u00a0')}
                       </Text>
                     </Box>
                   ))}
