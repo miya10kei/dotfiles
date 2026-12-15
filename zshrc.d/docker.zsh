@@ -57,6 +57,23 @@ if builtin command -v docker > /dev/null 2>&1; then
           fi
       fi
 
+      # Android実機の有線デバッグ用。/dev/bus/usbのあるLinuxホストだけで渡す（macOSなど無いホストは従来どおり）。
+      # 起動後に挿した機器も見えるよう、--deviceではなくディレクトリのbind mountとcgroupルール（USBはmajor 189）で許可する
+      if [[ "$OSTYPE" == linux* && -d /dev/bus/usb ]]; then
+          opts+=(
+              "--mount type=bind,source=/dev/bus/usb,target=/dev/bus/usb"
+              "--device-cgroup-rule='c 189:* rmw'"
+          )
+          # ホストのudev規則が機器のグループをplugdev/adbusersにしている場合に備え、存在するグループのgidを渡す
+          local usb_group usb_gid
+          for usb_group in plugdev adbusers; do
+              usb_gid=$(getent group "$usb_group" 2> /dev/null | cut -d: -f3)
+              if [[ -n "$usb_gid" ]]; then
+                  opts+=("--group-add=$usb_gid")
+              fi
+          done
+      fi
+
       case "$OSTYPE" in
           darwin*)
               opts+=(
