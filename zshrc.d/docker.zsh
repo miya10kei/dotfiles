@@ -62,7 +62,7 @@ if builtin command -v docker > /dev/null 2>&1; then
       if [[ "$OSTYPE" == linux* && -d /dev/bus/usb ]]; then
           opts+=(
               "--mount type=bind,source=/dev/bus/usb,target=/dev/bus/usb"
-              "--device-cgroup-rule='c 189:* rmw'"
+              "--device-cgroup-rule='c 189:* rw'"
           )
           # ホストのudev規則が機器のグループをplugdev/adbusersにしている場合に備え、存在するグループのgidを渡す
           local usb_group usb_gid
