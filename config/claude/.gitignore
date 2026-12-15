@@ -4,6 +4,8 @@
 !commands/*
 !hooks
 !hooks/*
+!mods
+!mods/**
 !scripts
 !scripts/*
 !skills
