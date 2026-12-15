@@ -42,7 +42,7 @@ test('the pane lists questions first, then minions by status', async ($, on) => 
   const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
   const all = texts.join('\n')
 
-  const order = ['お返事待ち ', 'alert', 'ci（ABC-1）', 'topic', '● 回答待ち 1', '◆ レビュー中 1', '◇ CI待ち 1', '- それ以外 1']
+  const order = ['お返事待ち ', 'alert', 'ci（ABC-1）', 'topic', '● 回答待ち 1', '◆ レビュー中 1', '○ CI待ち 1', '- それ以外 1']
   const at = order.map(word => texts.findIndex((t, i) => i > 0 && t.includes(word)))
   expect(at).toEqual([...at].sort((a, b) => a - b))
   expect(at.includes(-1)).toBe(false)

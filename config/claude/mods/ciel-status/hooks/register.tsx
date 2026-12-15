@@ -22,8 +22,8 @@ const STATUS_STYLES = [
   { status: '回答待ち', mark: '●', color: ALERT },
   { status: '作業中', mark: '▸', color: '#6ea8ff' },
   { status: 'レビュー中', mark: '◆', color: '#2ec4b6' },
-  { status: 'CI待ち', mark: '◇', color: '#e5c07b' },
-  { status: 'レビュー待ち', mark: '○', color: '#c39bff' },
+  { status: 'CI待ち', mark: '○', color: '#e5c07b' },
+  { status: 'レビュー待ち', mark: '◇', color: '#c39bff' },
 ]
 const OTHER = { status: 'それ以外', mark: '-', color: SUB }
 
