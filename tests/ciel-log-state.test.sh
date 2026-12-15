@@ -54,6 +54,16 @@ run_hook busy ciel-a '{"hook_event_name":"Stop","background_tasks":[{"id":"x"}],
 assert_no_report busy
 assert_log_idle busy
 
+run_hook cron ciel-a '{"hook_event_name":"Stop","background_tasks":[],"session_crons":[{"id":"c"}],"last_assistant_message":"wake"}'
+assert_no_report cron
+assert_log_idle cron
+
+run_hook cronempty ciel-a '{"hook_event_name":"Stop","background_tasks":[],"session_crons":[],"last_assistant_message":"fin"}'
+assert_report cronempty fin
+
+run_hook cronnull ciel-a '{"hook_event_name":"Stop","session_crons":null,"last_assistant_message":"fin2"}'
+assert_report cronnull fin2
+
 run_hook nomsg ciel-a '{"hook_event_name":"Stop","background_tasks":[]}'
 assert_report nomsg ""
 
@@ -65,6 +75,19 @@ run_hook notask "" '{"hook_event_name":"Stop","background_tasks":[]}'
 
 run_hook badname "Bad/../x" '{"hook_event_name":"Stop","background_tasks":[]}'
 [ -e "$workdir/badname" ] && fail "badname: 何か書いた"
+
+# CIEL_LOG_DIR 未設定: 何も書かず exit 0
+(cd "$workdir" && printf '%s' '{"hook_event_name":"Stop"}' | env -u CIEL_LOG_DIR CIEL_TASK=ciel-a bash "$HOOK") || fail "nologdir: exit が0でない"
+compgen -G "$workdir/*.report.json" >/dev/null && fail "nologdir: report.json を書いた"
+
+# jq なし: 何も書かず exit 0（PATH を jq のない一時ディレクトリだけにする）
+mkdir -p "$workdir/nojq-bin"
+for c in sh cat date sed mkdir tail mv rm dirname; do
+  p=$(command -v "$c") && ln -sf "$p" "$workdir/nojq-bin/$c"
+done
+logdir="$workdir/nojq"
+printf '%s' '{"hook_event_name":"Stop"}' | PATH="$workdir/nojq-bin" CIEL_TASK=ciel-a CIEL_LOG_DIR="$logdir" /bin/sh "$HOOK" || fail "nojq: exit が0でない"
+[ -e "$logdir" ] && fail "nojq: 何か書いた"
 
 run_hook other ciel-a '{"hook_event_name":"UserPromptSubmit","background_tasks":[]}'
 assert_no_report other

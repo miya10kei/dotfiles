@@ -46,11 +46,12 @@ jq -cn --arg ts "$ts" --arg task "$CIEL_TASK" --arg event "$event" \
     '{ts: $ts, task: $task, event: $event, source: "hook"}' >>"$log_file" 2>/dev/null
 
 # Stopは、ビルド待ちなど途中で手を止めたときにも発火する。裏で動くもの
-# （シェル・サブエージェント・Monitorなど）がないときだけ、本当に終わったとみなして最後の報告を残す
+# （シェル・サブエージェント・Monitorなど）も、ScheduleWakeupなどによる再開の予約（session_crons）もないときだけ、
+# 本当に終わったとみなして最後の報告を残す
 if [ "$event_name" = Stop ]; then
     report_file="$CIEL_LOG_DIR/$CIEL_TASK.report.json"
     report_tmp="$report_file.tmp.$$"
-    if printf '%s' "$input" | jq -e '(.background_tasks // []) | length == 0' >/dev/null 2>&1 &&
+    if printf '%s' "$input" | jq -e '((.background_tasks // []) | length == 0) and ((.session_crons // []) | length == 0)' >/dev/null 2>&1 &&
         printf '%s' "$input" | jq --arg ts "$ts" --arg task "$CIEL_TASK" \
             '{ts: $ts, task: $task, message: (.last_assistant_message // "")}' >"$report_tmp" 2>/dev/null; then
         # 読み手が書きかけを読まないよう、書き終えてから置き換える
