@@ -101,6 +101,16 @@ test('the pane lists two lines per minion in status order', async ($, on) => {
   expect(found.find(t => t.text === '◆ busy')?.props.color).toBe('#2ec4b6')
   expect(found.find(t => t.text === 'build')?.props.color).toBe('#9aa3c7')
   expect(found.find(t => t.text === 'build')?.props.wrap).toBe('truncate-end')
+
+  const boxes = await ui.findAll({ type: 'Box' })
+  const item = boxes.filter(
+    b => b.props.flexDirection === 'column' && b.text.includes('◆ busy') && !b.text.includes('○ ci'),
+  )
+  expect(item).toHaveLength(1)
+  expect(item[0]?.text).toContain('build')
+  expect(boxes.find(b => b.text === '◆ busy')?.props.flexShrink).toBe(0)
+  expect(boxes.find(b => b.text === 'dotfiles')?.props.flexShrink).toBe(1)
+  expect(found.find(t => t.text === 'dotfiles')?.props.wrap).toBe('truncate-end')
   await ui.unmount()
 })
 

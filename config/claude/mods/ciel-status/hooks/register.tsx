@@ -78,7 +78,7 @@ const toAge = (updated: string | undefined, now: number) => {
 const columnsOf = (text: string) =>
   [...text].reduce((sum, c) => sum + (c.charCodeAt(0) < 128 ? 1 : 2), 0)
 
-// 右側が広がると配下名が読めなくなるので、括弧内があればそれだけにして短く切る
+// 右側が広がるとリポジトリ名と PR 番号が切れるので、括弧内があればそれだけにして短く切る
 const shortStatus = (status: string) => {
   const label = /[（(]([^（）()]+)[）)]/.exec(status)?.[1] ?? status
   if (columnsOf(label) <= STATUS_MAX_COLUMNS) {
@@ -295,13 +295,16 @@ export const register: Register = on => {
               return (
                 <Box flexDirection="column" key={m.minion}>
                   <Box gap={2}>
-                    <Box flexGrow={1} flexShrink={1}>
-                      <Text color={color} wrap="truncate-end">
+                    {/* herdr のワークスペース名と全文で照合できるように、配下名は縮めない */}
+                    <Box flexGrow={1} flexShrink={0}>
+                      <Text color={color}>
                         {mark} {m.minion}
                       </Text>
                     </Box>
-                    <Box flexShrink={0}>
-                      <Text color={color}>{[m.repo, otherStatus, m.pr].filter(Boolean).join(' ')}</Text>
+                    <Box flexShrink={1}>
+                      <Text color={color} wrap="truncate-end">
+                        {[m.repo, otherStatus, m.pr].filter(Boolean).join(' ')}
+                      </Text>
                     </Box>
                     <Box width={6} flexShrink={0} justifyContent="flex-end">
                       <Text color={color}>{m.age}</Text>
