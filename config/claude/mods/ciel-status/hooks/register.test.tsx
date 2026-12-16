@@ -53,7 +53,7 @@ test('the pane lists questions first, then minions by status', async ($, on) => 
   await ui.unmount()
 })
 
-const paneHooks = (on: any, log: string[]) => {
+const paneHooks = (on: any, log: string[], opened: object = { isPlaced: true }) => {
   on('fs.read', () => ({ value: '[]' }))
   on('command.register', (_: unknown, e: { name: string }) => {
     log.push(`register ${e.name}`)
@@ -64,7 +64,7 @@ const paneHooks = (on: any, log: string[]) => {
   on('ui.open', () => {
     log.push('open')
 
-    return { value: { isPlaced: true } }
+    return { value: opened }
   })
   on('ui.close', () => {
     log.push('close')
@@ -110,6 +110,18 @@ test('the pane can be opened again after closing, and a reload keeps it open', a
   await $.session.start(CIEL)
   await $.command.run(RUN)
   expect(log.filter(l => l !== 'register ciel')).toEqual(['open', 'close', 'open', 'close'])
+})
+
+test('a pane that was not placed is not remembered as open', async ($, on) => {
+  const log: string[] = []
+  paneHooks(on, log, { isPlaced: false, reason: 'no-surface' })
+  mock.clock(on)
+
+  await $.session.start(CIEL)
+  const ran = await $.command.run(RUN)
+  await $.command.run(RUN)
+  expect(ran.text).toContain('no-surface')
+  expect(log.filter(l => l !== 'register ciel')).toEqual(['open', 'open'])
 })
 
 test('outside ciel there is no /ciel', async ($, on) => {

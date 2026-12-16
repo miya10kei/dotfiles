@@ -154,18 +154,22 @@ export const register: Register = on => {
       return next(e)
     }
     if (await read($, isOpen)) {
-      // isOpen は ui.close の hook が下ろす
       await $.ui.close({ id: PANE })
+      // 開いていないペインを閉じると ui.close が起きないので、ここでも下ろす
+      await update($, isOpen, () => false)
 
       return { text: 'ciel のペインを閉じました' }
     }
-    await $.ui.open({ id: PANE, title: 'ciel', backgroundColor: BACKGROUND })
+    const opened = await $.ui.open({ id: PANE, title: 'ciel', backgroundColor: BACKGROUND })
+    if (!opened.isPlaced) {
+      return { text: `ciel のペインを開けません: ${opened.reason}` }
+    }
     await update($, isOpen, () => true)
 
     return { text: 'ciel のペインを開きました' }
   })
 
-  // /ciel でも印やキーでも、閉じたことをここで覚える
+  // 印やキーで閉じた場合も、次の /ciel が開く側になるようにする
   on('ui.close', { id: PANE }, async ($, e, next) => {
     const closed = await next(e)
     await update($, isOpen, () => false)
