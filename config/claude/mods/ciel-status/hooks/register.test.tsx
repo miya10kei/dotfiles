@@ -513,9 +513,11 @@ for (const [name, questions, rows] of [
     listHooks(on, questions.map((q, i) => ({ ...q, no: i + 1, question: 'q' })))
     await $.session.start(CIEL)
     const ui = await $.ui.mount(PANE)
-    const texts = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text)
+    const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
     // ヘッダーの次から「配下」の前まで。"Q1" だけの入れ子の Text は除く
-    const listed = texts.slice(2, texts.indexOf('配下 4')).filter((t: string) => !/^Q\d+$/.test(t))
+    const headerEnd = texts.findIndex(t => t.endsWith(' 更新'))
+    const minionsStart = texts.findIndex(t => t.startsWith('配下 '))
+    const listed = texts.slice(headerEnd + 1, minionsStart).filter(t => !/^Q\d+$/.test(t))
 
     expect(listed).toEqual([...rows])
     await ui.unmount()
@@ -787,7 +789,7 @@ test('continuation lines align with the indent of their row, and the age stays a
   expect(texts).toContain('- a-very-long-minion-name-32-\n  chars')
   expect(texts).toContain('a-rather-long-repos\nitory-name とても長\nい名前の状態です\n#123')
   const below = (await ui.findAll({ type: 'Box' })).find(
-    (b: any) => b.props.paddingLeft === 2 && b.text.startsWith('a-rather'),
+    (b: any) => b.props.paddingLeft === 2 && squash(b.text).startsWith(LONG.repo),
   )
   expect(below?.text).toContain('0分')
   await ui.unmount()
