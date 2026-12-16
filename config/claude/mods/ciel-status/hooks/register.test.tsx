@@ -108,8 +108,8 @@ const keyboardHooks = async (opened: number[], listed = [1, 2]) => {
   const $ = {
     command: { register: async () => ({}) },
     clock: { every: () => ({ cancel: () => {} }), now: async () => NOW },
+    env: { get: async (name: string) => (name === 'HOME' ? '/home/test' : undefined) },
     // ポーリングに snapshot を上書きさせないように、読み込みは終わらせない
-    env: { get: async () => undefined },
     fs: { read: () => new Promise(() => {}) },
     state: {
       get: async (ref: { key: string }) => ({ value: store[ref.key], version: 0 }),
@@ -536,7 +536,7 @@ const paneHooks = (
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
 }
 
-// session.start が始めた最初の読み込みを、テストの終わりまでに済ませる
+// session.start が始めた最初の読み込みを microtask で流す。回数は collect の await の数に依存する
 const settle = async () => {
   for (let i = 0; i < 20; i++) {
     await Promise.resolve()
@@ -620,6 +620,7 @@ test('outside ciel there is no /ciel', async ($, on) => {
   await settle()
 })
 
+// mount して POLL_MS 分進め、ポーリングが読んだパスを集める
 const readPaths = async ($: any, on: any, env: Record<string, string | undefined>) => {
   const paths: string[] = []
   on('env.get', (_: unknown, e: { name: string }) => ({ value: env[e.name] }))
@@ -651,4 +652,27 @@ test('the state files are read under the home directory when CIEL_STATE_DIR is n
   const dir = '/home/someone/dev/ghq/github.com/miya10kei/ciel/state'
 
   expect(paths).toEqual([`${dir}/ledger.json`, `${dir}/pending.json`])
+})
+
+test('an empty CIEL_STATE_DIR counts as not set', async ($, on) => {
+  const paths = await readPaths($, on, { CIEL_STATE_DIR: '', HOME: '/home/someone' })
+  const dir = '/home/someone/dev/ghq/github.com/miya10kei/ciel/state'
+
+  expect(paths).toEqual([`${dir}/ledger.json`, `${dir}/pending.json`])
+})
+
+test('the pane says so when neither CIEL_STATE_DIR nor HOME is set', async ($, on) => {
+  on('env.get', () => ({ value: undefined }))
+  on('fs.read', () => ({ value: '[]' }))
+  on('command.register', () => ({ value: { command: 'ciel' } }))
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+  const clock = mock.clock(on)
+
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount(PANE)
+  await clock.advance(5000)
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
+
+  expect(texts.some(t => t.includes('HOME が未設定です'))).toBe(true)
+  await ui.unmount()
 })

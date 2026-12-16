@@ -281,9 +281,19 @@ const toDetailRows = (q: Question, columns: number) => {
   return rows
 }
 
-// config/herdr/scripts/ciel-status.sh と同じ順: CIEL_STATE_DIR、なければホームディレクトリ配下
-const stateDir = async ($: any): Promise<string> =>
-  (await $.env.get('CIEL_STATE_DIR')) || `${await $.env.get('HOME')}/${STATE_DIR_UNDER_HOME}`
+// config/herdr/scripts/ciel-status.sh と同じ場所を読む。CIEL_STATE_DIR（空文字は未設定扱い）、なければホームディレクトリ配下
+const stateDir = async ($: any): Promise<string> => {
+  const custom = await $.env.get('CIEL_STATE_DIR')
+  if (custom) {
+    return custom
+  }
+  const home = await $.env.get('HOME')
+  if (!home) {
+    throw new Error('HOME が未設定です。CIEL_STATE_DIR を設定してください')
+  }
+
+  return `${home}/${STATE_DIR_UNDER_HOME}`
+}
 
 const readJson = async ($: any, dir: string, name: string): Promise<unknown[]> => {
   const parsed: unknown = JSON.parse(await $.fs.read(`${dir}/${name}`))
