@@ -141,9 +141,9 @@ const keyboardHooks = async (opened: number[], listed = [1, 2]) => {
     scrolls,
     select: (element?: string) => hooks.get('ui.focus')($, { element }, async () => ({})),
     // 戻り値は、キーを端末の処理に通したかどうか
-    press: async (modifiers: { shift?: true; key?: string } = {}) => {
+    press: async (event: { shift?: true; key?: string } = {}) => {
       let isPassed = false
-      await hooks.get('ui.key')($, { key: 'return', ...modifiers }, async () => {
+      await hooks.get('ui.key')($, { key: 'return', ...event }, async () => {
         isPassed = true
 
         return {}
@@ -882,23 +882,22 @@ test('? opens the help, scrolls the pane to it, and ? closes it', async () => {
   expect(keys.opened()).toEqual([1])
 })
 
-const mountHelp = async ($: any, on: any, { isOpen = true, bodyColumns = 60 } = {}) => {
+const mountHelp = async ($: any, on: any, { isOpen = true } = {}) => {
   listHooks(on)
   on('state.get', (_: unknown, e: { key: string }, next: any) =>
     e.key === 'helpOpen' ? { value: { value: isOpen, version: 0 } } : next(e),
   )
   await $.session.start(CIEL)
 
-  return $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns } })
+  return $.ui.mount(PANE)
 }
 
-// ヘッダーの次から最初の見出しの前まで
 const helpTexts = async (ui: any) => {
   const found = await ui.findAll({ type: 'Text' })
-  const start = found.findIndex((t: any) => t.text.endsWith(' 更新'))
-  const end = found.findIndex((t: any) => t.text === 'ci（ABC-1）')
+  const headerAt = found.findIndex((t: any) => t.text.endsWith(' 更新'))
+  const firstGroupAt = found.findIndex((t: any) => t.text === 'ci（ABC-1）')
 
-  return found.slice(start + 1, end)
+  return found.slice(headerAt + 1, firstGroupAt)
 }
 
 test('the help is closed until it is opened', async ($, on) => {
