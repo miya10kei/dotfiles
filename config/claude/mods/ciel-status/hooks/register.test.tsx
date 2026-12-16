@@ -272,6 +272,12 @@ test('each heading takes its own line and its questions are indented by 2 under 
   expect(group).toBeDefined()
   expect(rows).toEqual(['Q1 first', 'Q2 second'])
   expect((await ui.find({ type: 'Text', text: topic }))?.props.wrap).toBe('truncate-end')
+
+  await ui.press({ key: 'q1' })
+  const detail = (await ui.findAll({ type: 'Box' })).filter(
+    b => b.props.flexDirection === 'column' && b.text.startsWith('┃'),
+  )
+  expect(detail.map(b => b.props.paddingLeft)).toEqual([2])
   await ui.unmount()
 })
 
