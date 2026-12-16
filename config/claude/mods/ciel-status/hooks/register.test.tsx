@@ -220,6 +220,7 @@ for (const [name, detail] of [
   ['a sentence follows two numbers', `${OPTIONS}\nおすすめ: 1、2が速い`],
   ['an order follows two numbers', `${OPTIONS}\nおすすめ: 1、2の順`],
   ['a comma is followed by a digit', `${OPTIONS}\nおすすめ: 2、3環境で動く`],
+  ['there are two recommendation lines', `${OPTIONS}\nおすすめ: 2\nおすすめ: 1`],
   ['the number is on the next line', `${OPTIONS}\nおすすめ:\n1`],
   ['there are no options', 'おすすめ: 1（理由）'],
   ['the recommendation has more lines', `${OPTIONS}\nおすすめ: 1\n補足`],

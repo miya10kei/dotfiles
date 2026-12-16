@@ -240,10 +240,11 @@ const toDetailRows = (q: Question, columns: number) => {
   }
   const rows = [heading('問い'), ...q.question.split('\n').flatMap(l => body(l))]
   const sections = toDetailSections(q.detail)
-  const pickSection = sections.find(s => s.title === 'おすすめ')
+  // おすすめの節が 2 つ以上あるときは、どれも節のまま出す
+  const [pickSection, ...otherPicks] = sections.filter(s => s.title === 'おすすめ')
   const optionSection = sections.find(s => s.title === '選択肢')
   const optionCount = optionSection?.items.filter(i => i.isBullet).length ?? 0
-  const parsed = toRecommendation(pickSection)
+  const parsed = otherPicks.length === 0 ? toRecommendation(pickSection) : null
   // 番号が選択肢の範囲内なら、節を出さずに選択肢の行で示す
   const pick = parsed && parsed.no >= 1 && parsed.no <= optionCount ? parsed : null
   for (const section of sections) {
