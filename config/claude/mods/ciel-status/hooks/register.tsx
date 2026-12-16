@@ -27,10 +27,8 @@ const NO_LINE_START = '、。，．）」』】〕〉》］｝？！：；・,.)
 // 詳細の左の字下げ 2 桁と、右端の余白 1 桁
 const DETAIL_MARGIN_COLUMNS = 3
 const MIN_COLUMNS = 12
-// 配下の行の経過時間の幅と、横に並べる列の間隔
 const AGE_COLUMNS = 6
 const GAP_COLUMNS = 2
-// 左の字下げ。折り返す幅からも引く
 const ROW_INDENT_COLUMNS = 2
 const REQUEST_INDENT_COLUMNS = 4
 
@@ -503,7 +501,6 @@ export const register: Register = on => {
                           <Text bold color={ALERT}>
                             Q{q.no}
                           </Text>{' '}
-                          {/* 字下げの内側で、2 行目以降は「Q番号 」の後ろにそろえる */}
                           {wrapIndented(q.summary, lineColumns - ROW_INDENT_COLUMNS, `Q${q.no} `.length)}
                         </Text>
                       </Box>
@@ -540,7 +537,7 @@ export const register: Register = on => {
               // まとめた状態は印だけでは分からないので、状態名も出す
               const otherStatus = status === OTHER.status ? shortStatus(m.status) : ''
               const right = [m.repo, otherStatus, m.pr].filter(Boolean).join(' ')
-              // 印は全角として数えるので、実際より 1 桁多めに見積もる
+              // ASCII でない印は全角として数えるので、実際より 1 桁多めに見積もる
               const nameColumns = columnsOf(`${mark} ${m.minion}`)
               const isAgeBeside = nameColumns + GAP_COLUMNS + AGE_COLUMNS <= lineColumns
               const isRightBeside =
@@ -550,8 +547,7 @@ export const register: Register = on => {
                   <Text color={color}>{m.age}</Text>
                 </Box>
               )
-              // 名前の下に送る右側の幅。経過時間も下に置くときは、その分を空ける
-              const belowColumns = lineColumns - ROW_INDENT_COLUMNS - (isAgeBeside ? 0 : GAP_COLUMNS + AGE_COLUMNS)
+              const rightBelowColumns = lineColumns - ROW_INDENT_COLUMNS - (isAgeBeside ? 0 : GAP_COLUMNS + AGE_COLUMNS)
 
               return (
                 <Box flexDirection="column" key={m.minion}>
@@ -572,7 +568,7 @@ export const register: Register = on => {
                   {!isRightBeside && (right !== '' || !isAgeBeside) && (
                     <Box gap={GAP_COLUMNS} paddingLeft={ROW_INDENT_COLUMNS}>
                       <Box flexGrow={1}>
-                        <Text color={color}>{wrapIndented(right, belowColumns)}</Text>
+                        <Text color={color}>{wrapIndented(right, rightBelowColumns)}</Text>
                       </Box>
                       {!isAgeBeside && age}
                     </Box>
@@ -591,7 +587,7 @@ export const register: Register = on => {
     )
   })
 
-  // ペインを閉じている間と置かれない間は、プロンプトの上に 1 行で出す
+  // ペインを閉じている間と置かれない間は、プロンプトの上に出す
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (!isCiel) {
       return next(e)

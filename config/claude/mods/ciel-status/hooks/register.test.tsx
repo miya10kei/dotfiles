@@ -770,11 +770,9 @@ test('continuation lines align with the indent of their row, and the age stays a
   const ui = await mountLong($, on, 30)
   const texts: string[] = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text)
 
-  // Q の行は "Q12 " の後ろにそろえる
   expect(texts.find(t => t.startsWith('Q12 '))).toBe(
     'Q12 ペインの幅が足りないと\n    きに要約の行を折り返し\n    て全部読めるようにする\n    か',
   )
-  // 名前が経過時間と 1 行に並ばないときは、次の行の右端に経過時間を置く
   expect(texts).toContain('- a-very-long-minion-name-32-\n  chars')
   expect(texts).toContain('a-rather-long-repos\nitory-name とても長\nい名前の状態です\n#123')
   await ui.unmount()
