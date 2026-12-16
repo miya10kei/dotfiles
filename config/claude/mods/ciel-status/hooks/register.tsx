@@ -10,6 +10,7 @@ const FINISHED = ['完了', '中断']
 const REVIEW_SUFFIX = '-review'
 const MINION_NAME_MAX_LENGTH = 32
 const POLL_MS = 5000
+const HEADING_MAX_COLUMNS = 12
 
 // 端末のテーマに左右されず読めるように、背景と文字の色は両方とも指定する
 const BACKGROUND = '#161b2e'
@@ -216,17 +217,21 @@ export const register: Register = on => {
       update($, openQuestions, list =>
         list.includes(no) ? list.filter(one => one !== no) : [...list, no],
       )
-    const headingColumns = Math.max(0, ...s.groups.map(g => columnsOf(g.heading)))
+    const headingColumns = Math.min(
+      HEADING_MAX_COLUMNS,
+      Math.max(0, ...s.groups.map(g => columnsOf(g.heading))),
+    )
+    const headerColor = s.questionCount > 0 ? ALERT : SUB
     // 日本語の文が半角空白の位置で早く折り返されないようにする
     const wrappable = (text: string) => text.replaceAll(' ', '\u00a0')
 
     return (
       <Box flexDirection="column">
         <Box justifyContent="space-between" gap={1}>
-          <Text bold color={ALERT}>
+          <Text bold color={headerColor}>
             お返事待ち {s.questionCount}
           </Text>
-          <Text color={ALERT}>{s.updatedAt.slice(0, 5)} 更新</Text>
+          <Text color={headerColor}>{s.updatedAt.slice(0, 5)} 更新</Text>
         </Box>
         {s.error !== null && <Text color={ALERT}>{s.error}</Text>}
         <Box flexDirection="column" overflowY="scroll">
@@ -268,7 +273,9 @@ export const register: Register = on => {
               配下 {s.minions.length}
             </Text>
             {s.minions.map(m => {
-              const { mark, color } = styleOf(m.status)
+              const { mark, color, status } = styleOf(m.status)
+              // まとめた状態は印だけでは分からないので、状態名も出す
+              const otherStatus = status === OTHER.status ? m.status : ''
 
               return (
                 <Box gap={2} key={m.minion}>
@@ -278,7 +285,7 @@ export const register: Register = on => {
                     </Text>
                   </Box>
                   <Box flexShrink={0}>
-                    <Text color={color}>{[m.repo, m.pr].filter(Boolean).join(' ')}</Text>
+                    <Text color={color}>{[m.repo, otherStatus, m.pr].filter(Boolean).join(' ')}</Text>
                   </Box>
                   <Box width={6} flexShrink={0} justifyContent="flex-end">
                     <Text color={color}>{m.age}</Text>
