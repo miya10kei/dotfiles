@@ -71,7 +71,7 @@ const HELP_ROWS: { text: string; color: string; isHeading?: true }[] = [
     color,
   })),
   { text: '【詳細の色】', color: INK, isHeading: true },
-  { text: '【見出し】は青', color: DETAIL_HEADING_COLOR },
+  { text: '【見出し】は青（【おすすめ】は緑）', color: DETAIL_HEADING_COLOR },
   { text: '選択肢の番号は黄', color: DETAIL_NUMBER_COLOR },
   { text: 'おすすめの行は緑', color: DETAIL_PICK_COLOR },
 ]

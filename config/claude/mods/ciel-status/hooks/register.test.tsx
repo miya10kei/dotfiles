@@ -983,7 +983,7 @@ test('the help shows every mark and detail color as the pane draws them', async 
     ['◇ レビュー待ち', '#c39bff'],
     ['- それ以外', '#9aa3c7'],
     ['【詳細の色】', '#e6e9f5'],
-    ['【見出し】は青', 'suggestion'],
+    ['【見出し】は青（【おすすめ】は緑）', 'suggestion'],
     ['選択肢の番号は黄', 'warning'],
     ['おすすめの行は緑', 'success'],
   ])
