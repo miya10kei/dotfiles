@@ -507,7 +507,7 @@ export const register: Register = on => {
                     </Button>
                   </Box>
                   {opened.includes(q.no) && (
-                    <Box flexDirection="column" paddingLeft={2} marginBottom={1}>
+                    <Box flexDirection="column" paddingLeft={ROW_INDENT_COLUMNS} marginBottom={1}>
                       {toDetailRows(q, detailColumns).map((row, at) => (
                         <Text key={String(at)} color={row.color} wrap="truncate-end">
                           <Text color={ALERT}>┃</Text>
