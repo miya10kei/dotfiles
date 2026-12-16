@@ -30,6 +30,7 @@ const OTHER = { status: 'それ以外', mark: '-', color: SUB }
 const snapshot = atom({ plugin: 'ciel-status', key: 'snapshot' } as const, null, {
   shape: 'snapshot-2',
 })
+const isOpen = atom({ plugin: 'ciel-status', key: 'isOpen' } as const, false)
 
 type LedgerRow = { minion?: string; status?: string; pr?: string | null; request?: string }
 type PendingRow = {
@@ -142,10 +143,45 @@ export const register: Register = on => {
         await update($, snapshot, () => fresh)
       })
       cancelPoll = () => timer.cancel()
-      void $.ui.open({ id: PANE, title: 'ciel', backgroundColor: BACKGROUND })
+      await $.command.register({
+        name: 'ciel',
+        description: 'ciel の状況のペインを開閉する',
+        immediate: true,
+      })
     }
 
     return next(e)
+  })
+
+  on('command.run', { command: 'ciel' }, async ($, e, next) => {
+    if (!isCiel) {
+      return next(e)
+    }
+    if (await read($, isOpen)) {
+      await $.ui.close({ id: PANE })
+      // 開いていないペインを閉じると ui.close が起きないので、ここでも下ろす
+      await update($, isOpen, () => false)
+
+      return { text: 'ciel のペインを閉じました' }
+    }
+    const opened = await $.ui.open({ id: PANE, title: 'ciel', backgroundColor: BACKGROUND })
+    if (!opened.isPlaced) {
+      // 配置できなくてもペインは開いたまま残り、後で描かれるので閉じる
+      await $.ui.close({ id: PANE })
+
+      return { text: `ciel のペインを開けません: ${opened.reason}` }
+    }
+    await update($, isOpen, () => true)
+
+    return { text: 'ciel のペインを開きました' }
+  })
+
+  // 印やキーで閉じた場合も、次の /ciel が開く側になるようにする
+  on('ui.close', { id: PANE }, async ($, e, next) => {
+    const closed = await next(e)
+    await update($, isOpen, () => false)
+
+    return closed
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
@@ -226,7 +262,7 @@ export const register: Register = on => {
     )
   })
 
-  // ペインが置かれない幅（144 列未満）のときだけ、プロンプトの上に 1 行で出す
+  // ペインを閉じている間と置かれない間は、プロンプトの上に 1 行で出す
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (!isCiel) {
       return next(e)

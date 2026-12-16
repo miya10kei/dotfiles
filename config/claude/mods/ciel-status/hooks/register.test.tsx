@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
 const PANE = {
   plugin: 'ciel-status',
@@ -34,7 +34,7 @@ test('the pane lists questions first, then minions by status', async ($, on) => 
   on('fs.read', (_, e) => ({ value: JSON.stringify(e.path.endsWith('ledger.json') ? LEDGER : PENDING) }))
   on('clock.now', () => ({ value: 0 }))
   on('clock.every', () => ({ value: undefined }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('command.register', () => ({ value: { command: 'ciel' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
 
   await $.session.start({ cwd: '/x/miya10kei/ciel', surface: 'terminal', isInteractive: true })
@@ -51,4 +51,85 @@ test('the pane lists questions first, then minions by status', async ($, on) => 
   expect(all).not.toContain('-review')
   expect(all).not.toContain('done')
   await ui.unmount()
+})
+
+const paneHooks = (on: any, log: string[], opened: object = { isPlaced: true }) => {
+  on('fs.read', () => ({ value: '[]' }))
+  on('command.register', (_: unknown, e: { name: string; immediate?: true }) => {
+    log.push(`register ${e.name}${e.immediate ? ' immediate' : ''}`)
+
+    return { value: { command: e.name } }
+  })
+  on('command.run', () => ({ text: 'engine' }))
+  on('ui.open', () => {
+    log.push('open')
+
+    return { value: opened }
+  })
+  on('ui.close', () => {
+    log.push('close')
+
+    return { value: undefined }
+  })
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+}
+
+const RUN = {
+  command: 'ciel',
+  args: '',
+  origin: { kind: 'composer' },
+  presentation: { isFullscreen: true, columns: 200 },
+} as const
+
+const CIEL = { cwd: '/x/miya10kei/ciel', surface: 'terminal', isInteractive: true } as const
+
+test('the pane stays closed until /ciel toggles it', async ($, on) => {
+  const log: string[] = []
+  paneHooks(on, log)
+  const clock = mock.clock(on)
+
+  await $.session.start(CIEL)
+  await clock.advance(20000)
+  expect(log).toEqual(['register ciel immediate'])
+
+  await $.command.run(RUN)
+  await $.command.run(RUN)
+  await clock.advance(20000)
+  expect(log).toEqual(['register ciel immediate', 'open', 'close'])
+})
+
+test('the pane can be opened again after closing, and a reload keeps it open', async ($, on) => {
+  const log: string[] = []
+  paneHooks(on, log)
+  mock.clock(on)
+
+  await $.session.start(CIEL)
+  await $.command.run(RUN)
+  await $.command.run(RUN)
+  await $.command.run(RUN)
+  await $.session.start(CIEL)
+  await $.command.run(RUN)
+  expect(log.filter(l => l !== 'register ciel immediate')).toEqual(['open', 'close', 'open', 'close'])
+})
+
+test('a pane that was not placed is closed again', async ($, on) => {
+  const log: string[] = []
+  paneHooks(on, log, { isPlaced: false, reason: 'no-surface' })
+  mock.clock(on)
+
+  await $.session.start(CIEL)
+  const ran = await $.command.run(RUN)
+  await $.command.run(RUN)
+  expect(ran.text).toContain('no-surface')
+  expect(log.filter(l => l !== 'register ciel immediate')).toEqual(['open', 'close', 'open', 'close'])
+})
+
+test('outside ciel there is no /ciel', async ($, on) => {
+  const log: string[] = []
+  paneHooks(on, log)
+
+  await $.session.start({ ...CIEL, cwd: '/x/other' })
+  const ran = await $.command.run(RUN)
+  expect(ran.text).toBe('engine')
+  expect(log).toEqual([])
 })

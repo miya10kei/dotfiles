@@ -1,6 +1,6 @@
 {
   "name": "ciel-status",
   "version": "0.1.0",
-  "description": "ciel の配下の状況とお返事待ちを横のペインに出す（cwd が ciel のときだけ）",
+  "description": "ciel の配下の状況とお返事待ちを横のペインに出す。/ciel で開閉（cwd が ciel のときだけ）",
   "types": "./types/index.d.ts"
 }
