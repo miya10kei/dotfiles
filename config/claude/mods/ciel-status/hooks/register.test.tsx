@@ -504,6 +504,8 @@ for (const [name, questions, rows] of [
   ['a ticket alone', [{ ticket: 'A-1' }], ['A-1', 'Q1 q']],
   ['a topic alone', [{ topic: 't' }], ['t', 'Q1 q']],
   ['nothing to group by', [{}], ['(なし)', 'Q1 q']],
+  ['a numeric ticket', [{ ticket: 54 }], ['54', 'Q1 q']],
+  ['a numeric minion and topic', [{ minion: 7 }, { topic: 8 }], ['7', 'Q1 q', '8', 'Q2 q']],
   [
     'questions of one minion with and without a topic',
     [{ minion: 'ci', topic: 't' }, { minion: 'other' }, { minion: 'ci' }],
@@ -772,7 +774,8 @@ for (const bodyColumns of [30, 50]) {
       }
     }
     fits(LONG.topic, 0)
-    fits('Q12', 2)
+    // 字下げ 2 桁と Button の 1 桁
+    fits('Q12', 3)
     fits('- a-very', 0)
     fits(LONG.repo, 2)
     fits(LONG.request, 4)
@@ -833,5 +836,25 @@ test('the error row above the prompt is not truncated', async ($, on) => {
 
   expect(found.some((t: any) => t.text.includes('CIEL_STATE_DIR'))).toBe(true)
   expect(found.filter((t: any) => String(t.props.wrap).startsWith('truncate'))).toEqual([])
+  await ui.unmount()
+})
+
+test('a Q line leaves the column the button takes', async ($, on) => {
+  listHooks(on, [{ no: 1, topic: 't', question: 'a'.repeat(60) }])
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 30 } })
+  const button = await ui.find({ type: 'Button' })
+
+  // 右端の余白 1 桁、字下げ 2 桁、Button の 1 桁を除く
+  expect(Math.max(...button!.text.split('\n').map(widthOf))).toBe(30 - 1 - 2 - 1)
+  await ui.unmount()
+})
+
+test('a long detail heading wraps like the body', async ($, on) => {
+  const ui = await openDetail($, on, { question: 'q', detail: '一二三四五六七八九十: 本文' }, 26)
+
+  expect((await detailRows(ui)).slice(3)).toEqual(['┃ 【一二三四五六七八', '┃   九十】', '┃   本文'])
+  const found = await ui.findAll({ type: 'Text' })
+  expect(found.find((t: any) => t.text === '九十】')?.props.bold).toBe(true)
   await ui.unmount()
 })

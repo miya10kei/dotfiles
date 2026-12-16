@@ -31,6 +31,8 @@ const AGE_COLUMNS = 6
 const GAP_COLUMNS = 2
 const ROW_INDENT_COLUMNS = 2
 const REQUEST_INDENT_COLUMNS = 4
+// Button が行の左に使う幅
+const BUTTON_COLUMNS = 1
 
 // 端末のテーマに左右されず読めるように、背景と文字の色は両方とも指定する
 const BACKGROUND = '#161b2e'
@@ -229,11 +231,14 @@ const toDetailRows = (q: Question, columns: number) => {
   // 「┃ 」と本文の字下げで 4 桁
   const bodyColumns = columns - 4
   const blank = { title: '', indent: '', marker: '', markerColor: DETAIL_NUMBER_COLOR, text: '', color: INK }
-  const heading = (title: string, color: string = DETAIL_HEADING_COLOR) => ({
-    ...blank,
-    title: `【${title}】`,
-    color,
-  })
+  // 折り返した 2 行目以降は本文の字下げにする
+  const heading = (title: string, color: string = DETAIL_HEADING_COLOR) =>
+    wrapLines(`【${title}】`, bodyColumns).map((line, i) => ({
+      ...blank,
+      indent: i === 0 ? ' ' : '   ',
+      title: line,
+      color,
+    }))
   const body = (text: string, marker = '', color = INK) => {
     const width = columnsOf(marker)
 
@@ -246,7 +251,7 @@ const toDetailRows = (q: Question, columns: number) => {
       color,
     }))
   }
-  const rows = [heading('問い'), ...q.question.split('\n').flatMap(l => body(l))]
+  const rows = [...heading('問い'), ...q.question.split('\n').flatMap(l => body(l))]
   const sections = toDetailSections(q.detail)
   // おすすめの節が 2 つ以上あるときは、どれも節のまま出す
   const [pickSection, ...otherPicks] = sections.filter(s => s.title === 'おすすめ')
@@ -263,7 +268,7 @@ const toDetailRows = (q: Question, columns: number) => {
     const isPickSection = title === 'おすすめ'
     rows.push(blank)
     if (title !== null) {
-      rows.push(heading(title, isPickSection ? DETAIL_PICK_COLOR : DETAIL_HEADING_COLOR))
+      rows.push(...heading(title, isPickSection ? DETAIL_PICK_COLOR : DETAIL_HEADING_COLOR))
     }
     const isNumbered = title === '選択肢' && items.filter(i => i.isBullet).length > 1
     let no = 0
@@ -340,7 +345,8 @@ const toMinions = (rows: LedgerRow[], now: number): Minion[] => {
 const toQuestionGroups = (rows: PendingRow[]): QuestionGroup[] => {
   const groups = new Map<string, PendingRow[]>()
   for (const r of [...rows].sort((a, b) => (a.no ?? 0) - (b.no ?? 0))) {
-    const key = r.minion || r.ticket || r.topic || ''
+    // 数値が書かれていても描けるように文字列にする
+    const key = String(r.minion || r.ticket || r.topic || '')
     groups.set(key, [...(groups.get(key) ?? []), r])
   }
 
@@ -501,7 +507,11 @@ export const register: Register = on => {
                           <Text bold color={ALERT}>
                             Q{q.no}
                           </Text>{' '}
-                          {wrapIndented(q.summary, lineColumns - ROW_INDENT_COLUMNS, `Q${q.no} `.length)}
+                          {wrapIndented(
+                            q.summary,
+                            lineColumns - ROW_INDENT_COLUMNS - BUTTON_COLUMNS,
+                            `Q${q.no} `.length,
+                          )}
                         </Text>
                       </Box>
                     </Button>
@@ -511,9 +521,8 @@ export const register: Register = on => {
                       {toDetailRows(q, detailColumns).map((row, at) => (
                         <Text key={String(at)} color={row.color} wrap="truncate-end">
                           <Text color={ALERT}>┃</Text>
-                          {row.title !== '' && ' '}
-                          {row.title !== '' && <Text bold>{row.title}</Text>}
                           {row.indent}
+                          {row.title !== '' && <Text bold>{row.title}</Text>}
                           {row.marker !== '' && (
                             <Text color={row.markerColor}>
                               {row.marker}
