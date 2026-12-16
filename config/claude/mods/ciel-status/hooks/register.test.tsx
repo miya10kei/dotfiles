@@ -15,41 +15,138 @@ const PANE = {
   },
 } as const
 
+const NOW = Date.parse('2026-12-16T12:00:00+09:00')
+const before = (minutes: number) => new Date(NOW - minutes * 60000).toISOString()
+
 const LEDGER = [
-  { minion: 'other', status: 'レビュー済み（マージ待ち）' },
-  { minion: 'ci', status: 'CI待ち' },
-  { minion: 'x'.repeat(26), status: '作業中', pr: 'https://github.com/o/r/pull/12' },
-  { minion: `${'x'.repeat(25)}-review`, status: '回答待ち' },
-  { minion: 'busy', status: '作業中' },
-  { minion: 'busy-review', status: '作業中' },
-  { minion: 'done', status: '完了' },
+  { minion: 'other', status: 'レビュー済み（マージ待ち）', pr: 'https://github.com/o/homelab/pull/3', request: 'merge', repo: 'github.com/o/homelab', updated: before(48 * 60) },
+  { minion: 'ci', status: 'CI待ち', request: 'wait ci', repo: 'github.com/o/homelab', updated: before(24 * 60 - 1) },
+  { minion: 'x'.repeat(26), status: '作業中', request: 'long', repo: 'github.com/o/kurino', pr: 'https://github.com/o/kurino/pull/12', updated: before(60) },
+  { minion: `${'x'.repeat(25)}-review`, status: '回答待ち', updated: before(59) },
+  { minion: 'busy', status: '作業中', request: 'build', repo: 'github.com/o/dotfiles', updated: before(500) },
+  { minion: 'busy-review', status: '作業中', updated: before(3) },
+  { minion: 'done', status: '完了', repo: 'github.com/o/ciel' },
 ]
 const PENDING = [
-  { no: 3, topic: 'topic', question: 'third' },
-  { no: 2, minion: 'ci', ticket: 'ABC-1', question: 'second' },
-  { no: 1, ticket: 'ABC-2', topic: 'alert', question: 'first' },
+  { no: 4, topic: 'topic', question: 'fourth' },
+  { no: 3, minion: 'done', question: 'third', summary: 'short third' },
+  { no: 2, minion: 'other', question: 'second' },
+  { no: 1, minion: 'ci', ticket: 'ABC-1', question: 'first question', summary: 'short first', detail: 'first detail' },
 ]
 
-test('the pane lists questions first, then minions by status', async ($, on) => {
-  on('fs.read', (_, e) => ({ value: JSON.stringify(e.path.endsWith('ledger.json') ? LEDGER : PENDING) }))
-  on('clock.now', () => ({ value: 0 }))
+const listHooks = (on: any, pending: object[] = PENDING) => {
+  on('fs.read', (_: unknown, e: { path: string }) => ({
+    value: JSON.stringify(e.path.endsWith('ledger.json') ? LEDGER : pending),
+  }))
+  on('clock.now', () => ({ value: NOW }))
   on('clock.every', () => ({ value: undefined }))
   on('command.register', () => ({ value: { command: 'ciel' } }))
-  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+}
+
+test('the pane lists one line per question under its repository', async ($, on) => {
+  listHooks(on)
 
   await $.session.start({ cwd: '/x/miya10kei/ciel', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount(PANE)
   const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
-  const all = texts.join('\n')
+  const buttons = (await ui.findAll({ type: 'Button' })).map(b => b.text)
 
-  const order = ['お返事待ち ', 'alert', 'ci（ABC-1）', 'topic', '● 回答待ち 1', '◆ レビュー中 1', '○ CI待ち 1', '- それ以外 1']
-  const at = order.map(word => texts.findIndex((t, i) => i > 0 && t.includes(word)))
-  expect(at).toEqual([...at].sort((a, b) => a - b))
-  expect(at.includes(-1)).toBe(false)
-  expect(all).toContain('ABC-2（alert）')
-  expect(all).toContain('#12')
-  expect(all).not.toContain('-review')
-  expect(all).not.toContain('done')
+  expect(texts).toContain('お返事待ち 4')
+  expect(texts.slice(0, texts.indexOf('配下 4')).filter(t => t === 'homelab')).toHaveLength(1)
+  expect(texts).toContain('ciel')
+  expect(texts).toContain('topic')
+  expect(buttons).toEqual(['Q1 short first', 'Q2 second', 'Q3 short third', 'Q4 fourth'])
+  expect(texts.join('\n')).not.toContain('first detail')
+  await ui.unmount()
+})
+
+test('pressing a question opens its full text and detail, pressing again closes it', async ($, on) => {
+  listHooks(on)
+
+  await $.session.start({ cwd: '/x/miya10kei/ciel', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(PANE)
+  const shown = async () => (await ui.findAll({ type: 'Text' })).map(t => t.text.replaceAll(' ', ' '))
+
+  await ui.press({ key: 'q1' })
+  expect(await shown()).toContain('first question')
+  expect(await shown()).toContain('first detail')
+
+  await ui.press({ key: 'q2' })
+  expect(await shown()).toContain('second')
+  expect(await shown()).toContain('first detail')
+
+  await ui.press({ key: 'q1' })
+  expect(await shown()).not.toContain('first question')
+  expect(await shown()).not.toContain('first detail')
+  expect(await shown()).toContain('second')
+  await ui.unmount()
+})
+
+test('the pane lists one line per minion in status order', async ($, on) => {
+  listHooks(on)
+
+  await $.session.start({ cwd: '/x/miya10kei/ciel', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(PANE)
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
+  const start = texts.indexOf('配下 4')
+
+  expect(texts.slice(start + 1).filter(t => t !== '')).toEqual([
+    '● long', 'kurino #12', '59分',
+    '◆ build', 'dotfiles', '3分',
+    '○ wait ci', 'homelab', '23時間',
+    '- merge', 'homelab マージ待ち #3', '2日',
+  ])
+  await ui.unmount()
+})
+
+test('a long status without parentheses is cut to 12 columns', async ($, on) => {
+  on('fs.read', (_, e) => ({
+    value: JSON.stringify(
+      e.path.endsWith('ledger.json')
+        ? [{ minion: 'long', status: 'とても長い名前の状態です', request: 'r' }]
+        : [],
+    ),
+  }))
+  on('command.register', () => ({ value: { command: 'ciel' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  const clock = mock.clock(on)
+
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount(PANE)
+  await clock.advance(5000)
+  expect((await ui.findAll({ type: 'Text' })).map(t => t.text)).toContain('とても長い…')
+  await ui.unmount()
+})
+
+test('a long heading is cut to 12 columns', async ($, on) => {
+  listHooks(on, [{ no: 1, topic: 'a'.repeat(30), question: 'long heading' }])
+
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount(PANE)
+  const widths = (await ui.findAll({ type: 'Box' })).map(b => b.props.width)
+
+  expect(widths).toContain(12)
+  expect(widths).not.toContain(30)
+  await ui.unmount()
+})
+
+test('the header is red only while a question waits', async ($, on) => {
+  let pending: object[] = []
+  on('fs.read', (_, e) => ({ value: JSON.stringify(e.path.endsWith('ledger.json') ? LEDGER : pending) }))
+  on('command.register', () => ({ value: { command: 'ciel' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  const clock = mock.clock(on)
+
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount(PANE)
+  const color = async (text: string) => (await ui.find({ type: 'Text', text }))?.props.color
+  await clock.advance(5000)
+  expect(await color('お返事待ち 0')).toBe('#9aa3c7')
+
+  pending = PENDING
+  await clock.advance(5000)
+  expect(await color('お返事待ち 4')).toBe('#ff6b4a')
   await ui.unmount()
 })
 
