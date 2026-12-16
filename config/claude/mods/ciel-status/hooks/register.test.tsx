@@ -1,5 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
+import { register } from './register'
+
 const PANE = {
   plugin: 'ciel-status',
   component: 'Pane',
@@ -85,12 +87,70 @@ test('pressing a question opens its full text and detail, pressing again closes 
   expect(await detailRows(ui)).toEqual(['┃ 【問い】', '┃   first question', '┃', '┃   first detail'])
 
   await ui.press({ key: 'q2' })
-  expect(await detailRows(ui)).toContain('┃   second')
-  expect(await detailRows(ui)).toContain('┃   first detail')
-
-  await ui.press({ key: 'q1' })
   expect(await detailRows(ui)).toEqual(['┃ 【問い】', '┃   second'])
+
+  await ui.press({ key: 'q2' })
+  expect(await detailRows(ui)).toEqual([])
   await ui.unmount()
+})
+
+// テストの $ からは ui.key を起こせないので、フックを取り出して直接呼ぶ
+const keyboardHooks = async (opened: number[]) => {
+  const hooks = new Map<string, any>()
+  register(((event: string, ...rest: any[]) => hooks.set(event, rest.at(-1))) as any, {} as any)
+  let value = opened
+  const $ = {
+    command: { register: async () => ({}) },
+    clock: { every: () => ({ cancel: () => {} }), now: async () => NOW },
+    fs: { read: async () => '[]' },
+    state: {
+      get: async () => ({ value, version: 0 }),
+      set: async (_: unknown, next: number[] | null) => {
+        value = Array.isArray(next) ? next : value
+
+        return { isSet: true, version: 0 }
+      },
+    },
+  }
+  await hooks.get('session.start')($, CIEL, async () => ({}))
+
+  return {
+    opened: () => value,
+    select: (element?: string) => hooks.get('ui.focus')($, { element }, async () => ({})),
+    // 戻り値は、キーを端末の処理に通したかどうか
+    press: async (modifiers: { shift?: true } = {}) => {
+      let isPassed = false
+      await hooks.get('ui.key')($, { key: 'return', ...modifiers }, async () => {
+        isPassed = true
+
+        return {}
+      })
+
+      return isPassed
+    },
+  }
+}
+
+test('Shift+Enter opens and closes the selected question and keeps the others', async () => {
+  const keys = await keyboardHooks([1])
+  await keys.select('q2')
+
+  expect(await keys.press({ shift: true })).toBe(false)
+  expect(keys.opened()).toEqual([1, 2])
+
+  await keys.press({ shift: true })
+  expect(keys.opened()).toEqual([1])
+})
+
+test('Enter without Shift, and Shift+Enter with no question selected, are left to the engine', async () => {
+  const keys = await keyboardHooks([1])
+
+  expect(await keys.press({ shift: true })).toBe(true)
+  await keys.select('q2')
+  expect(await keys.press()).toBe(true)
+  await keys.select(undefined)
+  expect(await keys.press({ shift: true })).toBe(true)
+  expect(keys.opened()).toEqual([1])
 })
 
 test('the detail tells headings, bullets and plain lines apart, and numbers several options', async ($, on) => {

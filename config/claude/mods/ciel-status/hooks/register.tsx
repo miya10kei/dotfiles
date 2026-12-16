@@ -216,6 +216,14 @@ const toWrapUnits = (text: string, width: number) => {
   return units
 }
 
+// ほかは閉じずに、no の詳細だけを開閉する
+const toggleAlongside = (list: number[], no: number) =>
+  list.includes(no) ? list.filter(one => one !== no) : [...list, no]
+
+// no の詳細だけを開く。開いていれば no を閉じる
+const toggleAlone = (list: number[], no: number) =>
+  list.includes(no) ? list.filter(one => one !== no) : [no]
+
 // 開いた詳細の行。縦線より後ろを、見出し (title) か、字下げ・印・本文に分ける
 const toDetailRows = (q: Question, columns: number) => {
   // 「┃ 」と本文の字下げで 4 桁
@@ -355,6 +363,8 @@ const collect = async ($: any): Promise<Snapshot> => {
 export const register: Register = on => {
   let isCiel = false
   let cancelPoll: (() => void) | null = null
+  // ペインで選ばれている問いの番号。Shift+Enter の相手を決める
+  let focusedNo: number | null = null
 
   on('session.start', async ($, e, next) => {
     cancelPoll?.()
@@ -399,6 +409,27 @@ export const register: Register = on => {
     return { text: 'ciel のペインを開きました' }
   })
 
+  on('ui.focus', { requestId: PANE }, async ($, e, next) => {
+    const result = await next(e)
+    if (!result.deny) {
+      const no = /^q(\d+)$/.exec(e.element ?? '')?.[1]
+      focusedNo = no === undefined ? null : Number(no)
+    }
+
+    return result
+  })
+
+  // Shift+Enter はほかの詳細を閉じずに開閉する。Enter は Button の onPress に任せる
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => {
+    const no = focusedNo
+    if (!isCiel || !e.shift || no === null) {
+      return next(e)
+    }
+    await update($, openQuestions, list => toggleAlongside(list, no))
+
+    return {}
+  })
+
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
     if (!isCiel) {
       return next(e)
@@ -409,10 +440,7 @@ export const register: Register = on => {
       return <Text color={SUB}>読み込み中…</Text>
     }
     const opened = await read($, openQuestions)
-    const toggle = (no: number) =>
-      update($, openQuestions, list =>
-        list.includes(no) ? list.filter(one => one !== no) : [...list, no],
-      )
+    const toggle = (no: number) => update($, openQuestions, list => toggleAlone(list, no))
     const headerColor = s.questionCount > 0 ? ALERT : SUB
     const detailColumns = Math.max(DETAIL_MIN_COLUMNS, e.props.bodyColumns - DETAIL_MARGIN_COLUMNS)
 
