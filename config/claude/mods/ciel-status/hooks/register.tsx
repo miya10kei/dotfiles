@@ -480,9 +480,22 @@ export const register: Register = on => {
     }
     if (e.key === '?') {
       const isOpening = await update($, helpOpen, isOpen => !isOpen)
-      // ヘルプは先頭に出るので、下へスクロールしていても見えるようにする
-      if (isOpening) {
+      if (!isOpening) {
+        return {}
+      }
+      // ヘルプは一覧の先頭に出る。エンジンは選択中の行を見せ続けるので、ui.scroll ではなく選択を先頭の問いへ移す
+      const first = (await read($, snapshot))?.groups[0]?.questions[0]?.no
+      if (first === undefined) {
         await $.ui.scroll({ in: PANE, to: 'start' })
+
+        return {}
+      }
+      const { deny } = await $.ui.focus({ requestId: PANE, key: `q${first}` })
+      if (deny) {
+        await $.ui.log(`ciel: ヘルプを表示する位置へ移れません: ${deny}`, { to: 'debug' })
+      } else {
+        // 自分で移した分は ui.focus のフックに届くとは限らないので、ここでも控える
+        focusedNo = first
       }
 
       return {}

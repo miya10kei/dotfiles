@@ -101,7 +101,7 @@ test('pressing a question opens its full text and detail, pressing again closes 
 })
 
 // テストの $ からは ui.key を起こせないので、フックを取り出して直接呼ぶ
-const keyboardHooks = async (opened: number[], listed = [1, 2]) => {
+const keyboardHooks = async (opened: number[], listed = [1, 2], { focusDeny = '' } = {}) => {
   const hooks = new Map<string, any>()
   const matchers = new Map<string, any>()
   register(((event: string, ...rest: any[]) => {
@@ -112,8 +112,18 @@ const keyboardHooks = async (opened: number[], listed = [1, 2]) => {
     openQuestions: opened,
   }
   const scrolls: unknown[] = []
+  const focuses: unknown[] = []
+  const logs: unknown[][] = []
   const $ = {
     ui: {
+      focus: async (args: unknown) => {
+        focuses.push(args)
+
+        return focusDeny ? { deny: focusDeny } : {}
+      },
+      log: async (...args: unknown[]) => {
+        logs.push(args)
+      },
       scroll: async (args: unknown) => {
         scrolls.push(args)
 
@@ -143,6 +153,8 @@ const keyboardHooks = async (opened: number[], listed = [1, 2]) => {
     opened: () => store.openQuestions,
     helpOpen: () => store.helpOpen,
     scrolls,
+    focuses,
+    logs,
     select: (element?: string) => hooks.get('ui.focus')($, { element }, async () => ({})),
     // 戻り値は、キーを端末の処理に通したかどうか
     press: async (event: { shift?: true; key?: string } = {}) => {
@@ -877,17 +889,39 @@ test('a long detail heading wraps like the body', async ($, on) => {
   await ui.unmount()
 })
 
-test('? opens the help, scrolls the pane to it, and ? closes it', async () => {
-  const keys = await keyboardHooks([1])
+test('? opens the help and moves the selection to the first question, and ? closes it', async () => {
+  const keys = await keyboardHooks([])
+  await keys.select('q2')
 
   expect(await keys.press({ key: '?', shift: true })).toBe(false)
   expect(keys.helpOpen()).toBe(true)
-  expect(keys.scrolls).toEqual([{ in: 'ciel-status', to: 'start' }])
+  expect(keys.focuses).toEqual([{ requestId: 'ciel-status', key: 'q1' }])
+  // 移した先の問いを Shift+Enter が開く
+  await keys.press({ shift: true })
+  expect(keys.opened()).toEqual([1])
 
   expect(await keys.press({ key: '?' })).toBe(false)
   expect(keys.helpOpen()).toBe(false)
-  expect(keys.scrolls).toHaveLength(1)
-  expect(keys.opened()).toEqual([1])
+  expect(keys.focuses).toHaveLength(1)
+  expect(keys.scrolls).toEqual([])
+})
+
+test('with no question to select, ? scrolls the pane to the help', async () => {
+  const keys = await keyboardHooks([], [])
+  await keys.press({ key: '?' })
+
+  expect(keys.focuses).toEqual([])
+  expect(keys.scrolls).toEqual([{ in: 'ciel-status', to: 'start' }])
+})
+
+test('a refused move of the selection is logged and leaves the selection', async () => {
+  const keys = await keyboardHooks([], [1, 2], { focusDeny: 'no keys' })
+  await keys.select('q2')
+  await keys.press({ key: '?' })
+
+  expect(keys.logs).toEqual([['ciel: ヘルプを表示する位置へ移れません: no keys', { to: 'debug' }]])
+  await keys.press({ shift: true })
+  expect(keys.opened()).toEqual([2])
 })
 
 const helpTexts = async (ui: any) => {
