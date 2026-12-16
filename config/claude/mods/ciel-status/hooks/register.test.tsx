@@ -50,7 +50,7 @@ const listHooks = (on: any, pending: object[] = PENDING) => {
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
 }
 
-test('the pane lists one line per question under its repository', async ($, on) => {
+test('the pane lists one line per question under its minion or topic', async ($, on) => {
   listHooks(on)
 
   await $.session.start({ cwd: '/x/miya10kei/ciel', surface: 'terminal', isInteractive: true })
@@ -59,9 +59,11 @@ test('the pane lists one line per question under its repository', async ($, on) 
   const buttons = (await ui.findAll({ type: 'Button' })).map(b => b.text)
 
   expect(texts).toContain('お返事待ち 4')
-  expect(texts.slice(0, texts.indexOf('配下 4')).filter(t => t === 'homelab')).toHaveLength(1)
-  expect(texts).toContain('ciel')
-  expect(texts).toContain('topic')
+  const headings = texts.slice(0, texts.indexOf('配下 4'))
+  for (const heading of ['ci（ABC-1）', 'other', 'done', 'topic']) {
+    expect(headings).toContain(heading)
+  }
+  expect(headings).not.toContain('homelab')
   expect(buttons).toEqual(['Q1 short first', 'Q2 second', 'Q3 short third', 'Q4 fourth'])
   expect(texts.join('\n')).not.toContain('first detail')
   await ui.unmount()
@@ -482,6 +484,32 @@ test('each heading takes its own line and its questions are indented by 2 under 
   expect(detail.map(b => b.props.paddingLeft)).toEqual([2])
   await ui.unmount()
 })
+
+for (const [name, questions, headings] of [
+  ['a minion without a ticket', [{ minion: 'm', topic: 't' }], ['m']],
+  ['a ticket on a later question of the minion', [{ minion: 'm' }, { minion: 'm', ticket: 'A-1' }], ['m（A-1）']],
+  ['a ticket with a topic', [{ ticket: 'A-1', topic: 't' }], ['A-1（t）']],
+  ['a ticket alone', [{ ticket: 'A-1' }], ['A-1']],
+  ['a topic alone', [{ topic: 't' }], ['t']],
+  ['nothing to group by', [{}], ['(なし)']],
+  [
+    'minions of the same repository',
+    [{ minion: 'ci', topic: 't' }, { minion: 'other' }, { minion: 'ci' }],
+    ['ci', 'other'],
+  ],
+] as const) {
+  test(`the group heading: ${name}`, async ($, on) => {
+    listHooks(on, questions.map((q, i) => ({ ...q, no: i + 1, question: 'q' })))
+    await $.session.start(CIEL)
+    const ui = await $.ui.mount(PANE)
+    const found = await ui.findAll({ type: 'Text' })
+
+    expect(found.filter((t: any) => t.props.bold && !/^(Q|お返事|配下)/.test(t.text)).map((t: any) => t.text)).toEqual([
+      ...headings,
+    ])
+    await ui.unmount()
+  })
+}
 
 test('the header is red only while a question waits', async ($, on) => {
   let pending: object[] = []

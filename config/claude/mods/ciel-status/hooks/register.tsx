@@ -331,20 +331,32 @@ const toMinions = (rows: LedgerRow[], now: number): Minion[] => {
     .sort((a, b) => rankOf(a.status) - rankOf(b.status))
 }
 
-// 終わった配下の問いも残るので、リポジトリは ledger の全行から引く
-const toQuestionGroups = (rows: PendingRow[], ledger: LedgerRow[]): QuestionGroup[] => {
-  const repos = new Map(ledger.map(r => [r.minion, repoName(r.repo)]))
-  const groups = new Map<string, Question[]>()
+// まとめ方と見出しは ciel の scripts/ciel_status_page.py と同じにする
+const toQuestionGroups = (rows: PendingRow[]): QuestionGroup[] => {
+  const groups = new Map<string, PendingRow[]>()
   for (const r of [...rows].sort((a, b) => (a.no ?? 0) - (b.no ?? 0))) {
-    const heading = (r.minion && repos.get(r.minion)) || r.topic || r.minion || r.ticket || '(なし)'
-    const question = r.question ?? ''
-    groups.set(heading, [
-      ...(groups.get(heading) ?? []),
-      { no: r.no ?? 0, summary: r.summary || question, question, detail: r.detail ?? '' },
-    ])
+    const key = r.minion || r.ticket || r.topic || ''
+    groups.set(key, [...(groups.get(key) ?? []), r])
   }
 
-  return [...groups].map(([heading, questions]) => ({ heading, questions }))
+  return [...groups].map(([key, members]) => ({
+    heading: toGroupHeading(key, members),
+    questions: members.map(r => {
+      const question = r.question ?? ''
+
+      return { no: r.no ?? 0, summary: r.summary || question, question, detail: r.detail ?? '' }
+    }),
+  }))
+}
+
+const toGroupHeading = (key: string, members: PendingRow[]) => {
+  const ticket = members.find(r => r.ticket)?.ticket
+  if (members[0]?.minion) {
+    return ticket ? `${key}（${ticket}）` : key
+  }
+  const topic = members[0]?.topic
+
+  return ticket && topic ? `${key}（${topic}）` : key || '(なし)'
 }
 
 const collect = async ($: any): Promise<Snapshot> => {
@@ -356,7 +368,7 @@ const collect = async ($: any): Promise<Snapshot> => {
     const ledger = (await readJson($, dir, 'ledger.json')) as LedgerRow[]
     const minions = toMinions(ledger, now)
     const pending = (await readJson($, dir, 'pending.json')) as PendingRow[]
-    const groups = toQuestionGroups(pending, ledger)
+    const groups = toQuestionGroups(pending)
 
     return { error: null, minions, questionCount: pending.length, groups, updatedAt }
   } catch (err) {
