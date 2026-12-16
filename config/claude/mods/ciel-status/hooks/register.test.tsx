@@ -50,7 +50,7 @@ const listHooks = (on: any, pending: object[] = PENDING) => {
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
 }
 
-test('the pane lists one line per question under its repository', async ($, on) => {
+test('the pane lists one line per question under its minion or topic', async ($, on) => {
   listHooks(on)
 
   await $.session.start({ cwd: '/x/miya10kei/ciel', surface: 'terminal', isInteractive: true })
@@ -59,9 +59,11 @@ test('the pane lists one line per question under its repository', async ($, on) 
   const buttons = (await ui.findAll({ type: 'Button' })).map(b => b.text)
 
   expect(texts).toContain('お返事待ち 4')
-  expect(texts.slice(0, texts.indexOf('配下 4')).filter(t => t === 'homelab')).toHaveLength(1)
-  expect(texts).toContain('ciel')
-  expect(texts).toContain('topic')
+  const headings = texts.slice(0, texts.indexOf('配下 4'))
+  for (const heading of ['ci（ABC-1）', 'other', 'done', 'topic']) {
+    expect(headings).toContain(heading)
+  }
+  expect(headings).not.toContain('homelab')
   expect(buttons).toEqual(['Q1 short first', 'Q2 second', 'Q3 short third', 'Q4 fourth'])
   expect(texts.join('\n')).not.toContain('first detail')
   await ui.unmount()
@@ -409,7 +411,6 @@ test('the pane lists two lines per minion in status order', async ($, on) => {
   ])
   expect(found.find(t => t.text === '◆ busy')?.props.color).toBe('#2ec4b6')
   expect(found.find(t => t.text === 'build')?.props.color).toBe('#9aa3c7')
-  expect(found.find(t => t.text === 'build')?.props.wrap).toBe('truncate-end')
 
   const boxes = await ui.findAll({ type: 'Box' })
   const item = boxes.filter(
@@ -419,7 +420,6 @@ test('the pane lists two lines per minion in status order', async ($, on) => {
   expect(item[0]?.text).toContain('build')
   expect(boxes.find(b => b.text === '◆ busy')?.props.flexShrink).toBe(0)
   expect(boxes.find(b => b.text === 'dotfiles')?.props.flexShrink).toBe(1)
-  expect(found.find(t => t.text === 'dotfiles')?.props.wrap).toBe('truncate-end')
   await ui.unmount()
 })
 
@@ -441,7 +441,7 @@ test('a minion without a request has no second line', async ($, on) => {
   await ui.unmount()
 })
 
-test('a long status without parentheses is cut to 12 columns', async ($, on) => {
+test('a long status without parentheses is shown in full', async ($, on) => {
   stubEnv(on)
   on('fs.read', (_, e) => ({
     value: JSON.stringify(
@@ -457,7 +457,7 @@ test('a long status without parentheses is cut to 12 columns', async ($, on) => 
   await $.session.start(CIEL)
   const ui = await $.ui.mount(PANE)
   await clock.advance(5000)
-  expect((await ui.findAll({ type: 'Text' })).map(t => t.text)).toContain('とても長い…')
+  expect((await ui.findAll({ type: 'Text' })).map(t => t.text)).toContain('とても長い名前の状態です')
   await ui.unmount()
 })
 
@@ -476,7 +476,7 @@ test('each heading takes its own line and its questions are indented by 2 under 
 
   expect(group).toBeDefined()
   expect(rows).toEqual(['Q1 first', 'Q2 second'])
-  expect((await ui.find({ type: 'Text', text: topic }))?.props.wrap).toBe('truncate-end')
+  expect((await ui.find({ type: 'Text', text: topic }))?.props.bold).toBe(true)
 
   await ui.press({ key: 'q1' })
   const detail = (await ui.findAll({ type: 'Box' })).filter(
@@ -485,6 +485,47 @@ test('each heading takes its own line and its questions are indented by 2 under 
   expect(detail.map(b => b.props.paddingLeft)).toEqual([2])
   await ui.unmount()
 })
+
+// 期待値は、見出しとその下の Q 行を上から順に並べる
+for (const [name, questions, rows] of [
+  ['a minion without a ticket', [{ minion: 'm', topic: 't' }], ['m', 'Q1 q']],
+  [
+    'a ticket on a later question of the minion',
+    [{ minion: 'm' }, { minion: 'm', ticket: 'A-1' }],
+    ['m（A-1）', 'Q1 q', 'Q2 q'],
+  ],
+  ['a ticket with a topic', [{ ticket: 'A-1', topic: 't' }], ['A-1（t）', 'Q1 q']],
+  [
+    'a ticket shared by two topics',
+    [{ ticket: 'A-1', topic: 't1' }, { ticket: 'A-1', topic: 't2' }],
+    ['A-1（t1）', 'Q1 q', 'Q2 q'],
+  ],
+  ['a topic only on a later question', [{ ticket: 'A-1' }, { ticket: 'A-1', topic: 't' }], ['A-1', 'Q1 q', 'Q2 q']],
+  ['a ticket alone', [{ ticket: 'A-1' }], ['A-1', 'Q1 q']],
+  ['a topic alone', [{ topic: 't' }], ['t', 'Q1 q']],
+  ['nothing to group by', [{}], ['(なし)', 'Q1 q']],
+  ['a numeric ticket', [{ ticket: 54 }], ['54', 'Q1 q']],
+  ['a numeric minion and topic', [{ minion: 7 }, { topic: 8 }], ['7', 'Q1 q', '8', 'Q2 q']],
+  [
+    'questions of one minion with and without a topic',
+    [{ minion: 'ci', topic: 't' }, { minion: 'other' }, { minion: 'ci' }],
+    ['ci', 'Q1 q', 'Q3 q', 'other', 'Q2 q'],
+  ],
+] as const) {
+  test(`the group heading: ${name}`, async ($, on) => {
+    listHooks(on, questions.map((q, i) => ({ ...q, no: i + 1, question: 'q' })))
+    await $.session.start(CIEL)
+    const ui = await $.ui.mount(PANE)
+    const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
+    // ヘッダーの次から「配下」の前まで。"Q1" だけの入れ子の Text は除く
+    const headerEnd = texts.findIndex(t => t.endsWith(' 更新'))
+    const minionsStart = texts.findIndex(t => t.startsWith('配下 '))
+    const listed = texts.slice(headerEnd + 1, minionsStart).filter(t => !/^Q\d+$/.test(t))
+
+    expect(listed).toEqual([...rows])
+    await ui.unmount()
+  })
+}
 
 test('the header is red only while a question waits', async ($, on) => {
   let pending: object[] = []
@@ -674,5 +715,146 @@ test('the pane says so when neither CIEL_STATE_DIR nor HOME is set', async ($, o
   const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
 
   expect(texts.some(t => t.includes('HOME が未設定です'))).toBe(true)
+  await ui.unmount()
+})
+
+// 端末の桁数。mod と別に数える
+const widthOf = (text: string) => [...text].reduce((sum, c) => sum + (/[ -~]/.test(c) ? 1 : 2), 0)
+const squash = (text: string) => text.replace(/\s/g, '')
+
+const LONG = {
+  topic: 'とても長い話題の見出しも枠の中で折り返して全文を出す',
+  summary: 'ペインの幅が足りないときに要約の行を折り返して全部読めるようにするか',
+  minion: 'a-very-long-minion-name-32-chars',
+  repo: 'a-rather-long-repository-name',
+  status: 'とても長い名前の状態です',
+  request: '横幅が足りないときは依頼の行も折り返して最後の文字まで出してほしい',
+}
+
+const longHooks = (on: any) => {
+  stubEnv(on)
+  const ledger = [
+    { minion: LONG.minion, status: LONG.status, repo: `github.com/o/${LONG.repo}`, updated: new Date(0).toISOString(), pr: 'https://github.com/o/r/pull/123', request: LONG.request },
+  ]
+  on('fs.read', (_: unknown, e: { path: string }) => ({
+    value: JSON.stringify(e.path.endsWith('ledger.json') ? ledger : [{ no: 12, topic: LONG.topic, question: LONG.summary }]),
+  }))
+  on('command.register', () => ({ value: { command: 'ciel' } }))
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+}
+
+const mountLong = async ($: any, on: any, bodyColumns: number) => {
+  longHooks(on)
+  const clock = mock.clock(on)
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns } })
+  await clock.advance(5000)
+
+  return ui
+}
+
+for (const bodyColumns of [30, 50]) {
+  test(`every line is wrapped, not cut, in a ${bodyColumns} column pane`, async ($, on) => {
+    const ui = await mountLong($, on, bodyColumns)
+    const found = await ui.findAll({ type: 'Text' })
+    const texts: string[] = found.map((t: any) => t.text)
+    const all = squash(texts.join(''))
+
+    for (const whole of [LONG.topic, `Q12${LONG.summary}`, LONG.minion, `${LONG.repo}${LONG.status}#123`, LONG.request]) {
+      expect(all).toContain(squash(whole))
+    }
+    expect(all).not.toContain('…')
+    expect(found.filter((t: any) => String(t.props.wrap).startsWith('truncate'))).toEqual([])
+    // 右端の余白 1 桁と、行ごとの左の字下げを除いた幅に収まる
+    const fits = (head: string, indent: number) => {
+      const text = texts.find(t => squash(t).startsWith(squash(head).slice(0, 5)))
+      expect(text).toBeDefined()
+      for (const line of text!.split('\n')) {
+        expect(widthOf(line) + indent).toBeLessThanOrEqual(bodyColumns - 1)
+      }
+    }
+    fits(LONG.topic, 0)
+    // 字下げ 2 桁と Button の 1 桁
+    fits('Q12', 3)
+    fits('- a-very', 0)
+    fits(LONG.repo, 2)
+    fits(LONG.request, 4)
+    await ui.unmount()
+  })
+}
+
+test('continuation lines align with the indent of their row, and the age stays at the right', async ($, on) => {
+  const ui = await mountLong($, on, 30)
+  const texts: string[] = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text)
+
+  expect(texts.find(t => t.startsWith('Q12 '))).toBe(
+    'Q12 ペインの幅が足りないと\n    きに要約の行を折り返し\n    て全部読めるようにする\n    か',
+  )
+  expect(texts).toContain('- a-very-long-minion-name-32-\n  chars')
+  expect(texts).toContain('a-rather-long-repos\nitory-name とても長\nい名前の状態です\n#123')
+  const below = (await ui.findAll({ type: 'Box' })).find(
+    (b: any) => b.props.paddingLeft === 2 && squash(b.text).startsWith(LONG.repo),
+  )
+  expect(below?.text).toContain('0分')
+  await ui.unmount()
+})
+
+test('the right side moves under the name when it does not fit beside it', async ($, on) => {
+  const ui = await mountLong($, on, 50)
+  const boxes = await ui.findAll({ type: 'Box' })
+  const head = boxes.find((b: any) => b.props.gap === 2 && b.text.startsWith(`- ${LONG.minion}`))
+
+  expect(head?.text).toBe(`- ${LONG.minion}0分`)
+  expect(boxes.find((b: any) => b.props.paddingLeft === 2 && b.text.startsWith(LONG.repo))).toBeDefined()
+  await ui.unmount()
+})
+
+test('the error row above the prompt is not truncated', async ($, on) => {
+  on('env.get', () => ({ value: undefined }))
+  on('command.register', () => ({ value: { command: 'ciel' } }))
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+  on('ui.panes', () => ({ value: [] }))
+  const clock = mock.clock(on)
+
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount({
+    plugin: 'ciel-status',
+    component: 'AbovePrompt',
+    surface: 'terminal',
+    props: {
+      hasSurvey: false,
+      isCollapsed: false,
+      isWorking: false,
+      maxRows: 5,
+      bodyColumns: 30,
+      scroll: { offset: 0, bodyRows: 5 },
+      view: {},
+    },
+  })
+  await clock.advance(5000)
+  const found = await ui.findAll({ type: 'Text' })
+
+  expect(found.some((t: any) => t.text.includes('CIEL_STATE_DIR'))).toBe(true)
+  expect(found.filter((t: any) => String(t.props.wrap).startsWith('truncate'))).toEqual([])
+  await ui.unmount()
+})
+
+test('a Q line leaves the column the button takes', async ($, on) => {
+  listHooks(on, [{ no: 1, topic: 't', question: 'a'.repeat(60) }])
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 30 } })
+  const button = await ui.find({ type: 'Button' })
+
+  // 右端の余白 1 桁、字下げ 2 桁、Button の 1 桁を除く
+  expect(Math.max(...button!.text.split('\n').map(widthOf))).toBe(30 - 1 - 2 - 1)
+  await ui.unmount()
+})
+
+test('a long detail heading wraps like the body', async ($, on) => {
+  const ui = await openDetail($, on, { question: 'q', detail: '一二三四五六七八九十: 本文' }, 26)
+
+  expect((await detailRows(ui)).slice(3)).toEqual(['┃ 【一二三四五六七八', '┃   九十】', '┃   本文'])
+  const found = await ui.findAll({ type: 'Text' })
+  expect(found.find((t: any) => t.text === '九十】')?.props.bold).toBe(true)
   await ui.unmount()
 })
