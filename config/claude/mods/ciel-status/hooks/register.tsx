@@ -26,7 +26,7 @@ const ANOTHER_NUMBER =
 const NO_LINE_START = '、。，．）」』】〕〉》］｝？！：；・,.)]}!?:;'
 // 詳細の左の字下げ 2 桁と、右端の余白 1 桁
 const DETAIL_MARGIN_COLUMNS = 3
-const DETAIL_MIN_COLUMNS = 12
+const MIN_COLUMNS = 12
 // 配下の行の経過時間の幅と、横に並べる列の間隔
 const AGE_COLUMNS = 6
 const GAP_COLUMNS = 2
@@ -469,9 +469,9 @@ export const register: Register = on => {
     const opened = await read($, openQuestions)
     const toggle = (no: number) => update($, openQuestions, list => toggleAlone(list, no))
     const headerColor = s.questionCount > 0 ? ALERT : SUB
-    const detailColumns = Math.max(DETAIL_MIN_COLUMNS, e.props.bodyColumns - DETAIL_MARGIN_COLUMNS)
+    const detailColumns = Math.max(MIN_COLUMNS, e.props.bodyColumns - DETAIL_MARGIN_COLUMNS)
     // 右端の余白 1 桁を除いた幅
-    const lineColumns = Math.max(DETAIL_MIN_COLUMNS, e.props.bodyColumns - 1)
+    const lineColumns = Math.max(MIN_COLUMNS, e.props.bodyColumns - 1)
 
     return (
       <Box flexDirection="column">
@@ -534,7 +534,6 @@ export const register: Register = on => {
               const { mark, color, status } = styleOf(m.status)
               // まとめた状態は印だけでは分からないので、状態名も出す
               const otherStatus = status === OTHER.status ? shortStatus(m.status) : ''
-
               const right = [m.repo, otherStatus, m.pr].filter(Boolean).join(' ')
               // 印は全角として数えるので、実際より 1 桁多めに見積もる
               const nameColumns = columnsOf(`${mark} ${m.minion}`)

@@ -504,9 +504,9 @@ for (const [name, questions, headings] of [
     const ui = await $.ui.mount(PANE)
     const found = await ui.findAll({ type: 'Text' })
 
-    expect(found.filter((t: any) => t.props.bold && !/^(Q|お返事|配下)/.test(t.text)).map((t: any) => t.text)).toEqual([
-      ...headings,
-    ])
+    const bold: string[] = found.filter((t: any) => t.props.bold).map((t: any) => t.text)
+
+    expect(bold.filter(t => !/^(Q|お返事|配下)/.test(t))).toEqual([...headings])
     await ui.unmount()
   })
 }
