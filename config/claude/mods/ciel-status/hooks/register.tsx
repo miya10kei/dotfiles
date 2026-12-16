@@ -11,7 +11,7 @@ import type {
 } from '../types'
 
 const PANE = 'ciel-status'
-const STATE_DIR = '/home/miya10kei/dev/ghq/github.com/miya10kei/ciel/state'
+const STATE_DIR_UNDER_HOME = 'dev/ghq/github.com/miya10kei/ciel/state'
 const CIEL_CWD = /\/miya10kei\/ciel(\/|$)/
 const FINISHED = ['完了', '中断']
 const REVIEW_SUFFIX = '-review'
@@ -281,8 +281,12 @@ const toDetailRows = (q: Question, columns: number) => {
   return rows
 }
 
-const readJson = async ($: any, name: string): Promise<unknown[]> => {
-  const parsed: unknown = JSON.parse(await $.fs.read(`${STATE_DIR}/${name}`))
+// config/herdr/scripts/ciel-status.sh と同じ順: CIEL_STATE_DIR、なければホームディレクトリ配下
+const stateDir = async ($: any): Promise<string> =>
+  (await $.env.get('CIEL_STATE_DIR')) || `${await $.env.get('HOME')}/${STATE_DIR_UNDER_HOME}`
+
+const readJson = async ($: any, dir: string, name: string): Promise<unknown[]> => {
+  const parsed: unknown = JSON.parse(await $.fs.read(`${dir}/${name}`))
   if (!Array.isArray(parsed)) {
     throw new Error(`${name} is not an array`)
   }
@@ -343,9 +347,10 @@ const collect = async ($: any): Promise<Snapshot> => {
   const d = new Date(now)
   const updatedAt = d.toTimeString().slice(0, 8)
   try {
-    const ledger = (await readJson($, 'ledger.json')) as LedgerRow[]
+    const dir = await stateDir($)
+    const ledger = (await readJson($, dir, 'ledger.json')) as LedgerRow[]
     const minions = toMinions(ledger, now)
-    const pending = (await readJson($, 'pending.json')) as PendingRow[]
+    const pending = (await readJson($, dir, 'pending.json')) as PendingRow[]
     const groups = toQuestionGroups(pending, ledger)
 
     return { error: null, minions, questionCount: pending.length, groups, updatedAt }
