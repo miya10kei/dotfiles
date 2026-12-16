@@ -53,7 +53,12 @@ test('the pane lists questions first, then minions by status', async ($, on) => 
   await ui.unmount()
 })
 
-const paneHooks = (on: any, log: string[], opened: object = { isPlaced: true }) => {
+// エンジンが持つペインの一覧は、ui.open と ui.close に合わせて panes で真似る
+const paneHooks = (
+  on: any,
+  log: string[],
+  { opened = { isPlaced: true }, panes = new Set<string>() }: { opened?: object; panes?: Set<string> } = {},
+) => {
   on('fs.read', () => ({ value: '[]' }))
   on('command.register', (_: unknown, e: { name: string; immediate?: true }) => {
     log.push(`register ${e.name}${e.immediate ? ' immediate' : ''}`)
@@ -61,13 +66,16 @@ const paneHooks = (on: any, log: string[], opened: object = { isPlaced: true }) 
     return { value: { command: e.name } }
   })
   on('command.run', () => ({ text: 'engine' }))
-  on('ui.open', () => {
+  on('ui.panes', () => ({ value: [...panes].map(id => ({ id })) }))
+  on('ui.open', (_: unknown, e: { id: string }) => {
     log.push('open')
+    panes.add(e.id)
 
     return { value: opened }
   })
-  on('ui.close', () => {
+  on('ui.close', (_: unknown, e: { id: string }) => {
     log.push('close')
+    panes.delete(e.id)
 
     return { value: undefined }
   })
@@ -112,9 +120,21 @@ test('the pane can be opened again after closing, and a reload keeps it open', a
   expect(log.filter(l => l !== 'register ciel immediate')).toEqual(['open', 'close', 'open', 'close'])
 })
 
+// /clear の後は mod の $.state が初期値に戻り、開いたペインだけが残る
+test('/ciel closes a pane the engine still holds although the mod has no state of it', async ($, on) => {
+  const log: string[] = []
+  paneHooks(on, log, { panes: new Set(['ciel-status']) })
+  mock.clock(on)
+
+  await $.session.start(CIEL)
+  const ran = await $.command.run(RUN)
+  expect(ran.text).toBe('ciel のペインを閉じました')
+  expect(log).toEqual(['register ciel immediate', 'close'])
+})
+
 test('a pane that was not placed is closed again', async ($, on) => {
   const log: string[] = []
-  paneHooks(on, log, { isPlaced: false, reason: 'no-surface' })
+  paneHooks(on, log, { opened: { isPlaced: false, reason: 'no-surface' } })
   mock.clock(on)
 
   await $.session.start(CIEL)

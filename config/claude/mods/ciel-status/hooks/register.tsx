@@ -30,7 +30,6 @@ const OTHER = { status: 'それ以外', mark: '-', color: SUB }
 const snapshot = atom({ plugin: 'ciel-status', key: 'snapshot' } as const, null, {
   shape: 'snapshot-2',
 })
-const isOpen = atom({ plugin: 'ciel-status', key: 'isOpen' } as const, false)
 
 type LedgerRow = { minion?: string; status?: string; pr?: string | null; request?: string }
 type PendingRow = {
@@ -157,10 +156,9 @@ export const register: Register = on => {
     if (!isCiel) {
       return next(e)
     }
-    if (await read($, isOpen)) {
+    // $.state は /clear で初期値に戻り、ペインは残るので、開閉はエンジンの一覧で決める
+    if ((await $.ui.panes()).some(p => p.id === PANE)) {
       await $.ui.close({ id: PANE })
-      // 開いていないペインを閉じると ui.close が起きないので、ここでも下ろす
-      await update($, isOpen, () => false)
 
       return { text: 'ciel のペインを閉じました' }
     }
@@ -171,17 +169,8 @@ export const register: Register = on => {
 
       return { text: `ciel のペインを開けません: ${opened.reason}` }
     }
-    await update($, isOpen, () => true)
 
     return { text: 'ciel のペインを開きました' }
-  })
-
-  // 印やキーで閉じた場合も、次の /ciel が開く側になるようにする
-  on('ui.close', { id: PANE }, async ($, e, next) => {
-    const closed = await next(e)
-    await update($, isOpen, () => false)
-
-    return closed
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
