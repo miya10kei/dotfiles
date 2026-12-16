@@ -21,9 +21,9 @@ const STATUS_MAX_COLUMNS = 12
 // 「背景: 本文」の見出し。URL や時刻を拾わないように、半角コロンは後ろが空白か行末のときだけ
 const DETAIL_HEADING = /^([^\s:：、。]{1,10})(?:：|:(?=\s|$))\s*(.*)$/u
 const BULLET = /^-\s+/
-// 番号の後ろに別の番号が続く書き方。「1、2」「1 と 2」「1（理由）、2（理由）」
+// 番号の後ろに別の番号が続く書き方。「1、2」「1 と 2」「1（理由）、2（理由）」。「。」で区切った後ろは理由
 const ANOTHER_NUMBER =
-  /(?:^|[）)])[\s、。]*(?:(?:と|か|や|および|及び|または|又は|・|,|，|&|＆|\/|／)\s*)?[0-9０-９]+(?=$|[\s、。（(]|と|か|や)/u
+  /(?:^|[）)])\s*(?:(?:と|か|や|および|及び|または|又は|、|・|,|，|&|＆|\/|／)\s*)?[0-9０-９]/u
 const NO_LINE_START = '、。，．）」』】〕〉》］｝？！：；・,.)]}!?:;'
 // 詳細の左の字下げ 2 桁と、右端の余白 1 桁
 const DETAIL_MARGIN_COLUMNS = 3
@@ -159,7 +159,7 @@ const toRecommendation = (section: DetailSection | undefined): Recommendation | 
   if (!m || ANOTHER_NUMBER.test(rest)) {
     return null
   }
-  const reason = rest.replace(/^[\s、。]+/u, '').replace(/。$/u, '').trim()
+  const reason = rest.replace(/^[\s、。]+/u, '').replace(/。+$/u, '').trim()
 
   return { no: Number(m[1]?.normalize('NFKC')), reason: unwrapParens(reason) }
 }
