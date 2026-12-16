@@ -143,7 +143,11 @@ export const register: Register = on => {
         await update($, snapshot, () => fresh)
       })
       cancelPoll = () => timer.cancel()
-      await $.command.register({ name: 'ciel', description: 'ciel の状況のペインを開閉する' })
+      await $.command.register({
+        name: 'ciel',
+        description: 'ciel の状況のペインを開閉する',
+        immediate: true,
+      })
     }
 
     return next(e)

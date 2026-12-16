@@ -55,8 +55,8 @@ test('the pane lists questions first, then minions by status', async ($, on) => 
 
 const paneHooks = (on: any, log: string[], opened: object = { isPlaced: true }) => {
   on('fs.read', () => ({ value: '[]' }))
-  on('command.register', (_: unknown, e: { name: string }) => {
-    log.push(`register ${e.name}`)
+  on('command.register', (_: unknown, e: { name: string; immediate?: true }) => {
+    log.push(`register ${e.name}${e.immediate ? ' immediate' : ''}`)
 
     return { value: { command: e.name } }
   })
@@ -90,12 +90,12 @@ test('the pane stays closed until /ciel toggles it', async ($, on) => {
 
   await $.session.start(CIEL)
   await clock.advance(20000)
-  expect(log).toEqual(['register ciel'])
+  expect(log).toEqual(['register ciel immediate'])
 
   await $.command.run(RUN)
   await $.command.run(RUN)
   await clock.advance(20000)
-  expect(log).toEqual(['register ciel', 'open', 'close'])
+  expect(log).toEqual(['register ciel immediate', 'open', 'close'])
 })
 
 test('the pane can be opened again after closing, and a reload keeps it open', async ($, on) => {
@@ -109,7 +109,7 @@ test('the pane can be opened again after closing, and a reload keeps it open', a
   await $.command.run(RUN)
   await $.session.start(CIEL)
   await $.command.run(RUN)
-  expect(log.filter(l => l !== 'register ciel')).toEqual(['open', 'close', 'open', 'close'])
+  expect(log.filter(l => l !== 'register ciel immediate')).toEqual(['open', 'close', 'open', 'close'])
 })
 
 test('a pane that was not placed is closed again', async ($, on) => {
@@ -121,7 +121,7 @@ test('a pane that was not placed is closed again', async ($, on) => {
   const ran = await $.command.run(RUN)
   await $.command.run(RUN)
   expect(ran.text).toContain('no-surface')
-  expect(log.filter(l => l !== 'register ciel')).toEqual(['open', 'close', 'open', 'close'])
+  expect(log.filter(l => l !== 'register ciel immediate')).toEqual(['open', 'close', 'open', 'close'])
 })
 
 test('outside ciel there is no /ciel', async ($, on) => {
