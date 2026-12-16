@@ -78,7 +78,7 @@ const toAge = (updated: string | undefined, now: number) => {
 const columnsOf = (text: string) =>
   [...text].reduce((sum, c) => sum + (c.charCodeAt(0) < 128 ? 1 : 2), 0)
 
-// 右側が広がると request が読めなくなるので、括弧内があればそれだけにして短く切る
+// 右側が広がると配下名が読めなくなるので、括弧内があればそれだけにして短く切る
 const shortStatus = (status: string) => {
   const label = /[（(]([^（）()]+)[）)]/.exec(status)?.[1] ?? status
   if (columnsOf(label) <= STATUS_MAX_COLUMNS) {
@@ -293,18 +293,27 @@ export const register: Register = on => {
               const otherStatus = status === OTHER.status ? shortStatus(m.status) : ''
 
               return (
-                <Box gap={2} key={m.minion}>
-                  <Box flexGrow={1} flexShrink={1}>
-                    <Text color={color} wrap="truncate-end">
-                      {mark} {(m.request || m.minion).replaceAll('\n', ' ')}
-                    </Text>
+                <Box flexDirection="column" key={m.minion}>
+                  <Box gap={2}>
+                    <Box flexGrow={1} flexShrink={1}>
+                      <Text color={color} wrap="truncate-end">
+                        {mark} {m.minion}
+                      </Text>
+                    </Box>
+                    <Box flexShrink={0}>
+                      <Text color={color}>{[m.repo, otherStatus, m.pr].filter(Boolean).join(' ')}</Text>
+                    </Box>
+                    <Box width={6} flexShrink={0} justifyContent="flex-end">
+                      <Text color={color}>{m.age}</Text>
+                    </Box>
                   </Box>
-                  <Box flexShrink={0}>
-                    <Text color={color}>{[m.repo, otherStatus, m.pr].filter(Boolean).join(' ')}</Text>
-                  </Box>
-                  <Box width={6} flexShrink={0} justifyContent="flex-end">
-                    <Text color={color}>{m.age}</Text>
-                  </Box>
+                  {m.request !== '' && (
+                    <Box paddingLeft={4}>
+                      <Text color={SUB} wrap="truncate-end">
+                        {m.request.replaceAll('\n', ' ')}
+                      </Text>
+                    </Box>
+                  )}
                 </Box>
               )
             })}
