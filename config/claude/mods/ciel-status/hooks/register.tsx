@@ -30,6 +30,7 @@ const OTHER = { status: 'それ以外', mark: '-', color: SUB }
 const snapshot = atom({ plugin: 'ciel-status', key: 'snapshot' } as const, null, {
   shape: 'snapshot-2',
 })
+const isOpen = atom({ plugin: 'ciel-status', key: 'isOpen' } as const, false)
 
 type LedgerRow = { minion?: string; status?: string; pr?: string | null; request?: string }
 type PendingRow = {
@@ -142,10 +143,34 @@ export const register: Register = on => {
         await update($, snapshot, () => fresh)
       })
       cancelPoll = () => timer.cancel()
-      void $.ui.open({ id: PANE, title: 'ciel', backgroundColor: BACKGROUND })
+      await $.command.register({ name: 'ciel', description: 'ciel の状況のペインを開閉する' })
     }
 
     return next(e)
+  })
+
+  on('command.run', { command: 'ciel' }, async ($, e, next) => {
+    if (!isCiel) {
+      return next(e)
+    }
+    if (await read($, isOpen)) {
+      // isOpen は ui.close の hook が下ろす
+      await $.ui.close({ id: PANE })
+
+      return { text: 'ciel のペインを閉じました' }
+    }
+    await $.ui.open({ id: PANE, title: 'ciel', backgroundColor: BACKGROUND })
+    await update($, isOpen, () => true)
+
+    return { text: 'ciel のペインを開きました' }
+  })
+
+  // /ciel でも印やキーでも、閉じたことをここで覚える
+  on('ui.close', { id: PANE }, async ($, e, next) => {
+    const closed = await next(e)
+    await update($, isOpen, () => false)
+
+    return closed
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
@@ -226,7 +251,7 @@ export const register: Register = on => {
     )
   })
 
-  // ペインが置かれない幅（144 列未満）のときだけ、プロンプトの上に 1 行で出す
+  // ペインを閉じている間と置かれない間は、プロンプトの上に 1 行で出す
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (!isCiel) {
       return next(e)

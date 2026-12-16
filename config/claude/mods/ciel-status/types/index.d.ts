@@ -11,6 +11,6 @@ export type Snapshot = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'ciel-status': { snapshot: Shaped<Snapshot | null> }
+    'ciel-status': { snapshot: Shaped<Snapshot | null>; isOpen: boolean }
   }
 }
