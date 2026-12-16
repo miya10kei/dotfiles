@@ -240,7 +240,8 @@ export const register: Register = on => {
               <Box flexDirection="column" flexGrow={1} flexShrink={1}>
                 {g.questions.map(q => (
                   <Box flexDirection="column" key={String(q.no)}>
-                    <Button key={`q${q.no}`} plain onPress={() => toggle(q.no)}>
+                    {/* 枠に移ってすぐ Enter で開けるようにする。複数あれば最初の行が選ばれる */}
+                    <Button key={`q${q.no}`} plain autoFocus onPress={() => toggle(q.no)}>
                       {/* Button 直下の Text は折り返すので、Box に入れて 1 行に切る */}
                       <Box>
                         <Text color={INK} wrap="truncate-end">
