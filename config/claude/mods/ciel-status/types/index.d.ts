@@ -7,6 +7,8 @@ export type Minion = {
   age: string
 }
 export type Question = { no: number; summary: string; question: string; detail: string }
+export type DetailItem = { isBullet: boolean; text: string }
+export type DetailSection = { title: string | null; items: DetailItem[] }
 export type QuestionGroup = { heading: string; questions: Question[] }
 export type Snapshot = {
   error: string | null

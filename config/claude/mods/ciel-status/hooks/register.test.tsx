@@ -61,25 +61,131 @@ test('the pane lists one line per question under its repository', async ($, on) 
   await ui.unmount()
 })
 
+const detailRows = async (ui: any): Promise<string[]> =>
+  (await ui.findAll({ type: 'Text' }))
+    .filter((t: any) => t.props.wrap === 'truncate-end' && t.text.startsWith('┃'))
+    .map((t: any) => t.text)
+
+const openDetail = async ($: any, on: any, question: object, bodyColumns = 60) => {
+  listHooks(on, [{ no: 1, minion: 'ci', ...question }])
+  await $.session.start({ cwd: '/x/miya10kei/ciel', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns } })
+  await ui.press({ key: 'q1' })
+
+  return ui
+}
+
 test('pressing a question opens its full text and detail, pressing again closes it', async ($, on) => {
   listHooks(on)
 
   await $.session.start({ cwd: '/x/miya10kei/ciel', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount(PANE)
-  const shown = async () => (await ui.findAll({ type: 'Text' })).map(t => t.text.replaceAll(' ', ' '))
 
   await ui.press({ key: 'q1' })
-  expect(await shown()).toContain('first question')
-  expect(await shown()).toContain('first detail')
+  expect(await detailRows(ui)).toEqual(['┃ 【問い】', '┃   first question', '┃', '┃   first detail'])
 
   await ui.press({ key: 'q2' })
-  expect(await shown()).toContain('second')
-  expect(await shown()).toContain('first detail')
+  expect(await detailRows(ui)).toContain('┃   second')
+  expect(await detailRows(ui)).toContain('┃   first detail')
 
   await ui.press({ key: 'q1' })
-  expect(await shown()).not.toContain('first question')
-  expect(await shown()).not.toContain('first detail')
-  expect(await shown()).toContain('second')
+  expect(await detailRows(ui)).toEqual(['┃ 【問い】', '┃   second'])
+  await ui.unmount()
+})
+
+test('the detail tells headings, bullets and plain lines apart, and numbers several options', async ($, on) => {
+  const detail = [
+    '背景: homelab の作業',
+    '鍵は https://example.com を 12:30 に見る',
+    '- 一つめの事情',
+    '- 二つめの事情',
+    '',
+    '選択肢：',
+    '- 新しく作る: 専用になる',
+    '- 既存の鍵を使う',
+    'おすすめ:',
+    '新しく作る',
+  ].join('\n')
+  const ui = await openDetail($, on, { question: 'どうするか', detail })
+
+  expect(await detailRows(ui)).toEqual([
+    '┃ 【問い】',
+    '┃   どうするか',
+    '┃',
+    '┃ 【背景】',
+    '┃   homelab の作業',
+    '┃   鍵は https://example.com を 12:30 に見る',
+    '┃   ・一つめの事情',
+    '┃   ・二つめの事情',
+    '┃',
+    '┃ 【選択肢】',
+    '┃   1. 新しく作る: 専用になる',
+    '┃   2. 既存の鍵を使う',
+    '┃',
+    '┃ 【おすすめ】',
+    '┃   新しく作る',
+  ])
+  const found = await ui.findAll({ type: 'Text' })
+  const colorOf = (text: string) => found.find((t: any) => t.text === text)?.props.color
+  expect(found.find((t: any) => t.text === '【背景】')?.props.bold).toBe(true)
+  expect(colorOf('┃ 【背景】')).toBe('suggestion')
+  expect(colorOf('┃ 【おすすめ】')).toBe('success')
+  expect(colorOf('┃   新しく作る')).toBe('success')
+  expect(colorOf('1. ')).toBe('warning')
+  expect(colorOf('┃   1. 新しく作る: 専用になる')).toBe('#e6e9f5')
+  expect(colorOf('┃   homelab の作業')).toBe('#e6e9f5')
+  expect(found.find((t: any) => t.text === '┃' && t.props.wrap === undefined)?.props.color).toBe('#ff6b4a')
+  await ui.unmount()
+})
+
+test('a single option keeps the bullet mark', async ($, on) => {
+  const ui = await openDetail($, on, { question: 'q', detail: '選択肢:\n- これだけ' })
+
+  expect(await detailRows(ui)).toContain('┃   ・これだけ')
+  await ui.unmount()
+})
+
+test('a question without detail shows only the question block', async ($, on) => {
+  const ui = await openDetail($, on, { question: 'only this' })
+
+  expect(await detailRows(ui)).toEqual(['┃ 【問い】', '┃   only this'])
+  await ui.unmount()
+})
+
+test('a wrapped line never starts with a space or with punctuation', async ($, on) => {
+  const question = [
+    'あいうえお。」か',
+    'abcdefghij  klm',
+    'あああああ ）い',
+    'abcdefghij。',
+  ].join('\n')
+  // 本文は 10 桁
+  const ui = await openDetail($, on, { question }, 17)
+
+  expect((await detailRows(ui)).slice(1)).toEqual([
+    '┃   あいうえ',
+    '┃   お。」か',
+    '┃   abcdefghij',
+    '┃   klm',
+    '┃   ああああ',
+    '┃   あ ）い',
+    '┃   abcdefghi',
+    '┃   j。',
+  ])
+  await ui.unmount()
+})
+
+test('long lines wrap inside the pane with aligned continuation lines', async ($, on) => {
+  const detail = '選択肢:\n- あいうえおかきくけこさし。\n- short words wrap here'
+  const ui = await openDetail($, on, { question: 'q', detail }, 21)
+
+  expect((await detailRows(ui)).slice(4)).toEqual([
+    '┃   1. あいうえお',
+    '┃      かきくけこ',
+    '┃      さし。',
+    '┃   2. short words',
+    '┃      wrap here',
+  ])
   await ui.unmount()
 })
 
@@ -150,15 +256,28 @@ test('a long status without parentheses is cut to 12 columns', async ($, on) => 
   await ui.unmount()
 })
 
-test('a long heading is cut to 12 columns', async ($, on) => {
-  listHooks(on, [{ no: 1, topic: 'a'.repeat(30), question: 'long heading' }])
+test('each heading takes its own line and its questions are indented by 2 under it', async ($, on) => {
+  const topic = 'a'.repeat(30)
+  listHooks(on, [
+    { no: 1, topic, question: 'first' },
+    { no: 2, topic, question: 'second' },
+  ])
 
   await $.session.start(CIEL)
   const ui = await $.ui.mount(PANE)
-  const widths = (await ui.findAll({ type: 'Box' })).map(b => b.props.width)
+  const boxes = await ui.findAll({ type: 'Box' })
+  const group = boxes.find(b => b.props.flexDirection === 'column' && b.text === `${topic}Q1 firstQ2 second`)
+  const rows = boxes.filter(b => b.props.paddingLeft === 2).map(b => b.text)
 
-  expect(widths).toContain(12)
-  expect(widths).not.toContain(30)
+  expect(group).toBeDefined()
+  expect(rows).toEqual(['Q1 first', 'Q2 second'])
+  expect((await ui.find({ type: 'Text', text: topic }))?.props.wrap).toBe('truncate-end')
+
+  await ui.press({ key: 'q1' })
+  const detail = (await ui.findAll({ type: 'Box' })).filter(
+    b => b.props.flexDirection === 'column' && b.text.startsWith('┃'),
+  )
+  expect(detail.map(b => b.props.paddingLeft)).toEqual([2])
   await ui.unmount()
 })
 
