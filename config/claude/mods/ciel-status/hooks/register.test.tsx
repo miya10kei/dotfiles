@@ -152,6 +152,29 @@ test('a question without detail shows only the question block', async ($, on) =>
   await ui.unmount()
 })
 
+test('a wrapped line never starts with a space or with punctuation', async ($, on) => {
+  const question = [
+    'あいうえお。」か',
+    'abcdefghij  klm',
+    'あああああ ）い',
+    'abcdefghij。',
+  ].join('\n')
+  // 本文は 10 桁
+  const ui = await openDetail($, on, { question }, 17)
+
+  expect((await detailRows(ui)).slice(1)).toEqual([
+    '┃   あいうえ',
+    '┃   お。」か',
+    '┃   abcdefghij',
+    '┃   klm',
+    '┃   ああああ',
+    '┃   あ ）い',
+    '┃   abcdefghi',
+    '┃   j。',
+  ])
+  await ui.unmount()
+})
+
 test('long lines wrap inside the pane with aligned continuation lines', async ($, on) => {
   const detail = '選択肢:\n- あいうえおかきくけこさし。\n- short words wrap here'
   const ui = await openDetail($, on, { question: 'q', detail }, 21)

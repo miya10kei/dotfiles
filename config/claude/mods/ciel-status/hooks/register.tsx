@@ -21,7 +21,7 @@ const STATUS_MAX_COLUMNS = 12
 // 「背景: 本文」の見出し。URL や時刻を拾わないように、半角コロンは後ろが空白か行末のときだけ
 const DETAIL_HEADING = /^([^\s:：、。]{1,10})(?:：|:(?=\s|$))\s*(.*)$/u
 const BULLET = /^-\s+/
-const NO_LINE_START = '、。，．）」』】？！'
+const NO_LINE_START = '、。，．）」』】〕〉》］｝？！：；・,.)]}!?:;'
 // 詳細の左の字下げ 2 桁と、右端の余白 1 桁
 const DETAIL_MARGIN_COLUMNS = 3
 const DETAIL_MIN_COLUMNS = 12
@@ -132,26 +132,54 @@ const toDetailSections = (detail: string) => {
 
 // 縦線を折り返した行にも付けるので、エンジンに任せずここで折り返す
 const wrapLines = (text: string, width: number) => {
-  // 英単語は途中で切らない。1 行に入らないものだけ 1 文字ずつにする
-  const tokens = (text.replaceAll('\t', ' ').match(/[!-~]+|./gu) ?? []).flatMap(t =>
-    columnsOf(t) > width ? [...t] : [t],
-  )
   const lines: string[] = []
   let line: string[] = []
-  for (const token of tokens) {
-    if (line.length > 0 && columnsOf(line.join('') + token) > width) {
-      // 句読点や閉じ括弧が行の頭に来ないように、直前の 1 文字も次の行へ送る
-      const carried = NO_LINE_START.includes(token) && line.length > 1 ? line.splice(-1) : []
+  for (const unit of toWrapUnits(text, width)) {
+    if (line.length > 0 && columnsOf(line.join('') + unit) > width) {
       lines.push(line.join('').trimEnd())
-      line = carried
-      if (token === ' ') {
-        continue
-      }
+      line = []
     }
-    line.push(token)
+    // 折り返した行は空白で始めない
+    if (unit !== ' ' || line.length > 0 || lines.length === 0) {
+      line.push(unit)
+    }
   }
 
   return [...lines, line.join('').trimEnd()]
+}
+
+// 途中で折り返さない単位に分ける
+const toWrapUnits = (text: string, width: number) => {
+  // 英単語は途中で切らずに次の行へ送る。1 行に入らないものだけ 1 文字ずつにする
+  const tokens = (text.replaceAll('\t', ' ').match(/[!-~]+|./gu) ?? []).flatMap(t =>
+    columnsOf(t) > width ? [...t] : [t],
+  )
+  const units: string[] = []
+  for (const token of tokens) {
+    if (units.length === 0 || ![...token].every(c => NO_LINE_START.includes(c))) {
+      units.push(token)
+      continue
+    }
+    // 行の頭に置かない文字は、空白でない手前の文字までさかのぼってまとめる
+    let unit = units.pop() + token
+    while (unit.startsWith(' ') && units.length > 0) {
+      unit = units.pop() + unit
+    }
+    if (columnsOf(unit) <= width) {
+      units.push(unit)
+      continue
+    }
+    // 1 行に入らないときは、末尾の 1 文字と記号だけを残して分ける
+    const chars = [...unit]
+    let cut = chars.length - 1
+    while (cut > 0 && ` ${NO_LINE_START}`.includes(chars[cut] ?? '')) {
+      cut -= 1
+    }
+    const tail = chars.slice(cut).join('')
+    units.push(...chars.slice(0, cut), ...(columnsOf(tail) > width ? chars.slice(cut) : [tail]))
+  }
+
+  return units
 }
 
 // 開いた詳細の行。縦線より後ろを、見出し (title) か、字下げ・印・本文に分ける
