@@ -232,7 +232,10 @@ for (const [name, detail] of [
     expect(rows).toContain('┃ 【おすすめ】')
     expect(rows.join('\n')).not.toContain('理由:')
     const found = await ui.findAll({ type: 'Text' })
-    expect(found.find((t: any) => t.text.endsWith('新しく作る'))?.props.color).not.toBe('success')
+    const optionColors = found
+      .filter((t: any) => /^┃ +\d\. /.test(t.text))
+      .map((t: any) => t.props.color)
+    expect(optionColors).not.toContain('success')
     await ui.unmount()
   })
 }
