@@ -802,7 +802,15 @@ test('the error row above the prompt wraps', async ($, on) => {
     plugin: 'ciel-status',
     component: 'AbovePrompt',
     surface: 'terminal',
-    props: { bodyColumns: 30 },
+    props: {
+      hasSurvey: false,
+      isCollapsed: false,
+      isWorking: false,
+      maxRows: 5,
+      bodyColumns: 30,
+      scroll: { offset: 0, bodyRows: 5 },
+      view: {},
+    },
   })
   await clock.advance(5000)
   const found = await ui.findAll({ type: 'Text' })
