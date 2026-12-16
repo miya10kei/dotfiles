@@ -409,7 +409,6 @@ test('the pane lists two lines per minion in status order', async ($, on) => {
   ])
   expect(found.find(t => t.text === '◆ busy')?.props.color).toBe('#2ec4b6')
   expect(found.find(t => t.text === 'build')?.props.color).toBe('#9aa3c7')
-  expect(found.find(t => t.text === 'build')?.props.wrap).toBe('truncate-end')
 
   const boxes = await ui.findAll({ type: 'Box' })
   const item = boxes.filter(
@@ -419,7 +418,6 @@ test('the pane lists two lines per minion in status order', async ($, on) => {
   expect(item[0]?.text).toContain('build')
   expect(boxes.find(b => b.text === '◆ busy')?.props.flexShrink).toBe(0)
   expect(boxes.find(b => b.text === 'dotfiles')?.props.flexShrink).toBe(1)
-  expect(found.find(t => t.text === 'dotfiles')?.props.wrap).toBe('truncate-end')
   await ui.unmount()
 })
 
@@ -441,7 +439,7 @@ test('a minion without a request has no second line', async ($, on) => {
   await ui.unmount()
 })
 
-test('a long status without parentheses is cut to 12 columns', async ($, on) => {
+test('a long status without parentheses is shown in full', async ($, on) => {
   stubEnv(on)
   on('fs.read', (_, e) => ({
     value: JSON.stringify(
@@ -457,7 +455,7 @@ test('a long status without parentheses is cut to 12 columns', async ($, on) => 
   await $.session.start(CIEL)
   const ui = await $.ui.mount(PANE)
   await clock.advance(5000)
-  expect((await ui.findAll({ type: 'Text' })).map(t => t.text)).toContain('とても長い…')
+  expect((await ui.findAll({ type: 'Text' })).map(t => t.text)).toContain('とても長い名前の状態です')
   await ui.unmount()
 })
 
@@ -476,7 +474,6 @@ test('each heading takes its own line and its questions are indented by 2 under 
 
   expect(group).toBeDefined()
   expect(rows).toEqual(['Q1 first', 'Q2 second'])
-  expect((await ui.find({ type: 'Text', text: topic }))?.props.wrap).toBe('truncate-end')
 
   await ui.press({ key: 'q1' })
   const detail = (await ui.findAll({ type: 'Box' })).filter(
@@ -674,5 +671,115 @@ test('the pane says so when neither CIEL_STATE_DIR nor HOME is set', async ($, o
   const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
 
   expect(texts.some(t => t.includes('HOME が未設定です'))).toBe(true)
+  await ui.unmount()
+})
+
+// 端末の桁数。mod と別に数える
+const widthOf = (text: string) => [...text].reduce((sum, c) => sum + (/[ -~]/.test(c) ? 1 : 2), 0)
+const squash = (text: string) => text.replace(/\s/g, '')
+
+const LONG = {
+  topic: 'とても長い話題の見出しも枠の中で折り返して全文を出す',
+  summary: 'ペインの幅が足りないときに要約の行を折り返して全部読めるようにするか',
+  minion: 'a-very-long-minion-name-32-chars',
+  repo: 'a-rather-long-repository-name',
+  status: 'とても長い名前の状態です',
+  request: '横幅が足りないときは依頼の行も折り返して最後の文字まで出してほしい',
+}
+
+const longHooks = (on: any) => {
+  stubEnv(on)
+  const ledger = [
+    { minion: LONG.minion, status: LONG.status, repo: `github.com/o/${LONG.repo}`, updated: new Date(0).toISOString(), pr: 'https://github.com/o/r/pull/123', request: LONG.request },
+  ]
+  on('fs.read', (_: unknown, e: { path: string }) => ({
+    value: JSON.stringify(e.path.endsWith('ledger.json') ? ledger : [{ no: 12, topic: LONG.topic, question: LONG.summary }]),
+  }))
+  on('command.register', () => ({ value: { command: 'ciel' } }))
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+}
+
+const mountLong = async ($: any, on: any, bodyColumns: number) => {
+  longHooks(on)
+  const clock = mock.clock(on)
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns } })
+  await clock.advance(5000)
+
+  return ui
+}
+
+for (const bodyColumns of [30, 50]) {
+  test(`every line is wrapped, not cut, in a ${bodyColumns} column pane`, async ($, on) => {
+    const ui = await mountLong($, on, bodyColumns)
+    const found = await ui.findAll({ type: 'Text' })
+    const texts: string[] = found.map((t: any) => t.text)
+    const all = squash(texts.join(''))
+
+    for (const whole of [LONG.topic, `Q12${LONG.summary}`, LONG.minion, `${LONG.repo}${LONG.status}#123`, LONG.request]) {
+      expect(all).toContain(squash(whole))
+    }
+    expect(all).not.toContain('…')
+    expect(found.filter((t: any) => String(t.props.wrap).startsWith('truncate'))).toEqual([])
+    // 右端の余白 1 桁と、行ごとの左の字下げを除いた幅に収まる
+    const fits = (head: string, indent: number) => {
+      const text = texts.find(t => squash(t).startsWith(squash(head).slice(0, 5)))
+      expect(text).toBeDefined()
+      for (const line of text!.split('\n')) {
+        expect(widthOf(line) + indent).toBeLessThanOrEqual(bodyColumns - 1)
+      }
+    }
+    fits(LONG.topic, 0)
+    fits('Q12', 2)
+    fits('- a-very', 0)
+    fits(LONG.repo, 2)
+    fits(LONG.request, 4)
+    await ui.unmount()
+  })
+}
+
+test('continuation lines align with the indent of their row, and the age stays at the right', async ($, on) => {
+  const ui = await mountLong($, on, 30)
+  const texts: string[] = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text)
+
+  // Q の行は "Q12 " の後ろにそろえる
+  expect(texts.find(t => t.startsWith('Q12 '))).toBe(
+    'Q12 ペインの幅が足りないと\n    きに要約の行を折り返し\n    て全部読めるようにする\n    か',
+  )
+  // 名前が経過時間と 1 行に並ばないときは、次の行の右端に経過時間を置く
+  expect(texts).toContain('- a-very-long-minion-name-32-\n  chars')
+  expect(texts).toContain('a-rather-long-repos\nitory-name とても長\nい名前の状態です\n#123')
+  await ui.unmount()
+})
+
+test('the right side moves under the name when it does not fit beside it', async ($, on) => {
+  const ui = await mountLong($, on, 50)
+  const boxes = await ui.findAll({ type: 'Box' })
+  const head = boxes.find((b: any) => b.props.gap === 2 && b.text.startsWith(`- ${LONG.minion}`))
+
+  expect(head?.text).toBe(`- ${LONG.minion}0分`)
+  expect(boxes.find((b: any) => b.props.paddingLeft === 2 && b.text.startsWith(LONG.repo))).toBeDefined()
+  await ui.unmount()
+})
+
+test('the error row above the prompt wraps', async ($, on) => {
+  on('env.get', () => ({ value: undefined }))
+  on('command.register', () => ({ value: { command: 'ciel' } }))
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+  on('ui.panes', () => ({ value: [] }))
+  const clock = mock.clock(on)
+
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount({
+    plugin: 'ciel-status',
+    component: 'AbovePrompt',
+    surface: 'terminal',
+    props: { bodyColumns: 30 },
+  })
+  await clock.advance(5000)
+  const found = await ui.findAll({ type: 'Text' })
+
+  expect(found.some((t: any) => t.text.includes('CIEL_STATE_DIR'))).toBe(true)
+  expect(found.filter((t: any) => String(t.props.wrap).startsWith('truncate'))).toEqual([])
   await ui.unmount()
 })

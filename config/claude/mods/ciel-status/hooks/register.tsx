@@ -17,7 +17,6 @@ const FINISHED = ['完了', '中断']
 const REVIEW_SUFFIX = '-review'
 const MINION_NAME_MAX_LENGTH = 32
 const POLL_MS = 5000
-const STATUS_MAX_COLUMNS = 12
 // 「背景: 本文」の見出し。URL や時刻を拾わないように、半角コロンは後ろが空白か行末のときだけ
 const DETAIL_HEADING = /^([^\s:：、。]{1,10})(?:：|:(?=\s|$))\s*(.*)$/u
 const BULLET = /^-\s+/
@@ -28,6 +27,9 @@ const NO_LINE_START = '、。，．）」』】〕〉》］｝？！：；・,.)
 // 詳細の左の字下げ 2 桁と、右端の余白 1 桁
 const DETAIL_MARGIN_COLUMNS = 3
 const DETAIL_MIN_COLUMNS = 12
+// 配下の行の経過時間の幅と、横に並べる列の間隔
+const AGE_COLUMNS = 6
+const GAP_COLUMNS = 2
 
 // 端末のテーマに左右されず読めるように、背景と文字の色は両方とも指定する
 const BACKGROUND = '#161b2e'
@@ -98,19 +100,8 @@ const toAge = (updated: string | undefined, now: number) => {
 const columnsOf = (text: string) =>
   [...text].reduce((sum, c) => sum + (c.charCodeAt(0) < 128 ? 1 : 2), 0)
 
-// 右側が広がるとリポジトリ名と PR 番号が切れるので、括弧内があればそれだけにして短く切る
-const shortStatus = (status: string) => {
-  const label = /[（(]([^（）()]+)[）)]/.exec(status)?.[1] ?? status
-  if (columnsOf(label) <= STATUS_MAX_COLUMNS) {
-    return label
-  }
-  const chars = [...label]
-  while (columnsOf(chars.join('')) >= STATUS_MAX_COLUMNS) {
-    chars.pop()
-  }
-
-  return `${chars.join('')}…`
-}
+// 右側を短くするために、括弧内があればそれだけにする
+const shortStatus = (status: string) => /[（(]([^（）()]+)[）)]/.exec(status)?.[1] ?? status
 
 // 見出しの行ごとに区切る
 const toDetailSections = (detail: string) => {
@@ -164,7 +155,11 @@ const toRecommendation = (section: DetailSection | undefined): Recommendation | 
   return { no: Number(m[1]?.normalize('NFKC')), reason: unwrapParens(reason) }
 }
 
-// 縦線を折り返した行にも付けるので、エンジンに任せずここで折り返す
+// 2 行目以降を indent 桁下げて、indent を含めて width 桁に折り返す
+const wrapIndented = (text: string, width: number, indent = 0) =>
+  wrapLines(text.replaceAll('\n', ' '), width - indent).join(`\n${' '.repeat(indent)}`)
+
+// 縦線や字下げを折り返した行にもそろえるので、エンジンに任せずここで折り返す
 const wrapLines = (text: string, width: number) => {
   const lines: string[] = []
   let line: string[] = []
@@ -463,6 +458,8 @@ export const register: Register = on => {
     const toggle = (no: number) => update($, openQuestions, list => toggleAlone(list, no))
     const headerColor = s.questionCount > 0 ? ALERT : SUB
     const detailColumns = Math.max(DETAIL_MIN_COLUMNS, e.props.bodyColumns - DETAIL_MARGIN_COLUMNS)
+    // 右端の余白 1 桁を除いた幅
+    const lineColumns = Math.max(DETAIL_MIN_COLUMNS, e.props.bodyColumns - 1)
 
     return (
       <Box flexDirection="column">
@@ -472,25 +469,25 @@ export const register: Register = on => {
           </Text>
           <Text color={headerColor}>{s.updatedAt.slice(0, 5)} 更新</Text>
         </Box>
-        {s.error !== null && <Text color={ALERT}>{s.error}</Text>}
+        {s.error !== null && <Text color={ALERT}>{wrapIndented(s.error, lineColumns)}</Text>}
         <Box flexDirection="column" overflowY="scroll">
           {s.groups.map(g => (
             <Box flexDirection="column" key={g.heading}>
-              <Text bold color={INK} wrap="truncate-end">
-                {g.heading}
+              <Text bold color={INK}>
+                {wrapIndented(g.heading, lineColumns)}
               </Text>
               {g.questions.map(q => (
                 <Box flexDirection="column" key={String(q.no)}>
                   <Box flexDirection="column" paddingLeft={2}>
                     {/* 枠に移ってすぐ Enter で開けるようにする。複数あれば最初の行が選ばれる */}
                     <Button key={`q${q.no}`} plain autoFocus onPress={() => toggle(q.no)}>
-                      {/* Button 直下の Text は折り返すので、Box に入れて 1 行に切る */}
                       <Box>
-                        <Text color={INK} wrap="truncate-end">
+                        <Text color={INK}>
                           <Text bold color={ALERT}>
                             Q{q.no}
                           </Text>{' '}
-                          {q.summary.replaceAll('\n', ' ')}
+                          {/* 字下げ 2 桁の内側で、2 行目以降は「Q番号 」の後ろにそろえる */}
+                          {wrapIndented(q.summary, lineColumns - 2, `Q${q.no} `.length)}
                         </Text>
                       </Box>
                     </Button>
@@ -526,29 +523,47 @@ export const register: Register = on => {
               // まとめた状態は印だけでは分からないので、状態名も出す
               const otherStatus = status === OTHER.status ? shortStatus(m.status) : ''
 
+              const right = [m.repo, otherStatus, m.pr].filter(Boolean).join(' ')
+              // 印は全角として数えるので、実際より 1 桁多めに見積もる
+              const nameColumns = columnsOf(`${mark} ${m.minion}`)
+              const isAgeBeside = nameColumns + GAP_COLUMNS + AGE_COLUMNS <= lineColumns
+              const isRightBeside =
+                nameColumns + columnsOf(right) + 2 * GAP_COLUMNS + AGE_COLUMNS <= lineColumns
+              const age = (
+                <Box width={AGE_COLUMNS} flexShrink={0} justifyContent="flex-end">
+                  <Text color={color}>{m.age}</Text>
+                </Box>
+              )
+              // 名前の下に送る右側の幅。経過時間も下に置くときは、その分を空ける
+              const belowColumns = lineColumns - 2 - (isAgeBeside ? 0 : GAP_COLUMNS + AGE_COLUMNS)
+
               return (
                 <Box flexDirection="column" key={m.minion}>
-                  <Box gap={2}>
+                  <Box gap={GAP_COLUMNS}>
                     {/* herdr のワークスペース名と全文で照合できるように、配下名は縮めない */}
                     <Box flexGrow={1} flexShrink={0}>
                       <Text color={color}>
-                        {mark} {m.minion}
+                        {mark} {wrapIndented(m.minion, lineColumns, 2)}
                       </Text>
                     </Box>
-                    <Box flexShrink={1}>
-                      <Text color={color} wrap="truncate-end">
-                        {[m.repo, otherStatus, m.pr].filter(Boolean).join(' ')}
-                      </Text>
-                    </Box>
-                    <Box width={6} flexShrink={0} justifyContent="flex-end">
-                      <Text color={color}>{m.age}</Text>
-                    </Box>
+                    {isRightBeside && (
+                      <Box flexShrink={1}>
+                        <Text color={color}>{right}</Text>
+                      </Box>
+                    )}
+                    {isAgeBeside && age}
                   </Box>
+                  {!isRightBeside && (right !== '' || !isAgeBeside) && (
+                    <Box gap={GAP_COLUMNS} paddingLeft={2}>
+                      <Box flexGrow={1}>
+                        <Text color={color}>{wrapIndented(right, belowColumns)}</Text>
+                      </Box>
+                      {!isAgeBeside && age}
+                    </Box>
+                  )}
                   {m.request !== '' && (
                     <Box paddingLeft={4}>
-                      <Text color={SUB} wrap="truncate-end">
-                        {m.request.replaceAll('\n', ' ')}
-                      </Text>
+                      <Text color={SUB}>{wrapIndented(m.request, lineColumns - 4)}</Text>
                     </Box>
                   )}
                 </Box>
@@ -573,7 +588,7 @@ export const register: Register = on => {
     const { Text } = $.ui.resolve(e)
     if (s.error !== null) {
       return (
-        <Text color="error" wrap="truncate-end">
+        <Text color="error">
           ciel: {s.error} ({s.updatedAt})
         </Text>
       )
@@ -581,7 +596,7 @@ export const register: Register = on => {
     const waiting = s.minions.filter(m => m.status === '回答待ち').length
 
     return (
-      <Text wrap="truncate-end">
+      <Text>
         ciel:{' '}
         <Text bold={s.questionCount > 0} color={s.questionCount > 0 ? 'warning' : 'inactive'}>
           お返事待ち {s.questionCount}
