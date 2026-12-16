@@ -101,6 +101,13 @@ type PendingRow = {
   detail?: string | null
 }
 
+const moveSelection = async ($: any, key: string) => {
+  const { deny } = await $.ui.focus({ requestId: PANE, key })
+  if (deny) {
+    await $.ui.log(`ciel: 選択を移せません: ${deny}`, { to: 'debug' })
+  }
+}
+
 const prNumber = (url: string | null | undefined) => {
   const m = /\/pull\/(\d+)/.exec(url ?? '')
 
@@ -391,6 +398,15 @@ const toGroupHeading = (key: string, members: PendingRow[]) => {
   return suffix ? `${key}（${suffix}）` : key || '(なし)'
 }
 
+// 選んでいる行が消えると Shift+Enter がプロンプトへ届くので、先に先頭の問いへ移してから閉じる
+const closeHelp = async ($: any) => {
+  const first = (await read($, snapshot))?.groups[0]?.questions[0]?.no
+  if (first !== undefined) {
+    await moveSelection($, `q${first}`)
+  }
+  await update($, helpOpen, () => false)
+}
+
 const collect = async ($: any): Promise<Snapshot> => {
   const now = await $.clock.now()
   const d = new Date(now)
@@ -419,6 +435,7 @@ export const register: Register = on => {
   let cancelPoll: (() => void) | null = null
   // ペインで選ばれている問いの番号。Shift+Enter の相手を決める
   let focusedNo: number | null = null
+  let isHelpRowFocused = false
 
   on('session.start', async ($, e, next) => {
     cancelPoll?.()
@@ -468,25 +485,32 @@ export const register: Register = on => {
     if (!result.deny) {
       const no = /^q(\d+)$/.exec(e.element ?? '')?.[1]
       focusedNo = no === undefined ? null : Number(no)
+      isHelpRowFocused = e.element === 'help'
     }
 
     return result
   })
 
-  // ? はヘルプを開閉する。Shift+Enter はほかの詳細を閉じずに開閉する。Enter は Button の onPress に任せる
+  // ? はヘルプを開閉する。Shift+Enter はほかの詳細を閉じずに開閉する。問いの Enter は Button の onPress に任せる
   on('ui.key', { component: 'Pane', requestId: PANE, key: ['return', '?'] }, async ($, e, next) => {
     if (!isCiel) {
       return next(e)
     }
     if (e.key === '?') {
-      const isOpening = await update($, helpOpen, isOpen => !isOpen)
-      if (!isOpening) {
-        return {}
+      if (await read($, helpOpen)) {
+        await closeHelp($)
+      } else {
+        await update($, helpOpen, () => true)
+        // ヘルプは一覧の先頭に出る。エンジンは選択の移動先を見える位置にするので、ヘルプの 1 行目へ移す
+        await moveSelection($, 'help')
       }
-      // ヘルプは一覧の先頭に出る。エンジンは選択の移動先を見える位置にするので、ヘルプの 1 行目へ移す
-      const { deny } = await $.ui.focus({ requestId: PANE, key: 'help' })
-      if (deny) {
-        await $.ui.log(`ciel: ヘルプを表示する位置へ移れません: ${deny}`, { to: 'debug' })
+
+      return {}
+    }
+    // help の行は、エンジンに渡すと枠がキーを受け取らなくなる。Enter は ? と同じくここで閉じ、Shift+Enter は何もしない
+    if (isHelpRowFocused && (await read($, helpOpen))) {
+      if (!e.shift) {
+        await closeHelp($)
       }
 
       return {}
@@ -533,7 +557,7 @@ export const register: Register = on => {
         <Box flexDirection="column" overflowY="scroll">
           {isHelpOpen && (
             <Box flexDirection="column" marginBottom={1}>
-              <Button key="help" plain onPress={() => update($, helpOpen, () => false)}>
+              <Button key="help" plain onPress={() => closeHelp($)}>
                 <Text color={INK}>{wrapIndented('ヘルプ（Enter で閉じる）', lineColumns - BUTTON_COLUMNS, 2)}</Text>
               </Button>
               {HELP_ROWS.map(row => (

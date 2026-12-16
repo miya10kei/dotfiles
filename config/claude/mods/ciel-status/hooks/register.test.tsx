@@ -891,13 +891,17 @@ test('? opens the help and moves the selection to its first row, and ? closes it
   expect(await keys.press({ key: '?', shift: true })).toBe(false)
   expect(keys.helpOpen()).toBe(true)
   expect(keys.focuses).toEqual([{ requestId: 'ciel-status', key: 'help' }])
-  // ヘルプの行では Shift+Enter で問いを開閉しない
-  expect(await keys.press({ shift: true })).toBe(true)
+  // ヘルプの行の Shift+Enter は受け取って何もしない
+  expect(await keys.press({ shift: true })).toBe(false)
+  expect(keys.helpOpen()).toBe(true)
   expect(keys.opened()).toEqual([])
 
   expect(await keys.press({ key: '?' })).toBe(false)
   expect(keys.helpOpen()).toBe(false)
-  expect(keys.focuses).toHaveLength(1)
+  expect(keys.focuses.at(-1)).toEqual({ requestId: 'ciel-status', key: 'q1' })
+  // 閉じた直後の Shift+Enter は先頭の問いを開く
+  expect(await keys.press({ shift: true })).toBe(false)
+  expect(keys.opened()).toEqual([1])
 })
 
 test('with no question, ? still moves the selection to the help', async () => {
@@ -913,9 +917,20 @@ test('a refused move of the selection is logged and leaves the selection', async
   await keys.press({ key: '?' })
 
   expect(keys.helpOpen()).toBe(true)
-  expect(keys.logs).toEqual([['ciel: ヘルプを表示する位置へ移れません: no keys', { to: 'debug' }]])
+  expect(keys.logs).toEqual([['ciel: 選択を移せません: no keys', { to: 'debug' }]])
   await keys.press({ shift: true })
   expect(keys.opened()).toEqual([2])
+})
+
+test('Enter on the first row of the help closes it in the key hook, then Shift+Enter opens the first question', async () => {
+  const keys = await keyboardHooks([2])
+  await keys.press({ key: '?' })
+
+  expect(await keys.press()).toBe(false)
+  expect(keys.helpOpen()).toBe(false)
+  expect(keys.focuses.at(-1)).toEqual({ requestId: 'ciel-status', key: 'q1' })
+  expect(await keys.press({ shift: true })).toBe(false)
+  expect(keys.opened()).toEqual([2, 1])
 })
 
 const helpTexts = async (ui: any) => {
@@ -1009,11 +1024,18 @@ test('pressing the first row of the help closes it', async ($, on) => {
 
     return { value: { isSet: true, version: 0 } }
   })
+  const focused: (string | undefined)[] = []
+  on('ui.focus', { plugin: '*' }, (_, e) => {
+    focused.push(e.element)
+
+    return { value: {} } as any
+  })
   await $.session.start(CIEL)
   const ui = await $.ui.mount(PANE)
 
   expect((await ui.findAll({ type: 'Button' }))[0]?.text).toBe('ヘルプ（Enter で閉じる）')
   await ui.press({ key: 'help' })
   expect(isOpen).toBe(false)
+  expect(focused).toEqual(['q1'])
   await ui.unmount()
 })
