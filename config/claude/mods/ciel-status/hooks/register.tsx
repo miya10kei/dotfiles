@@ -473,7 +473,7 @@ export const register: Register = on => {
     return result
   })
 
-  // Shift+Enter はほかの詳細を閉じずに開閉する。Enter は Button の onPress に任せる
+  // ? はヘルプを開閉する。Shift+Enter はほかの詳細を閉じずに開閉する。Enter は Button の onPress に任せる
   on('ui.key', { component: 'Pane', requestId: PANE, key: ['return', '?'] }, async ($, e, next) => {
     if (!isCiel) {
       return next(e)

@@ -103,7 +103,11 @@ test('pressing a question opens its full text and detail, pressing again closes 
 // テストの $ からは ui.key を起こせないので、フックを取り出して直接呼ぶ
 const keyboardHooks = async (opened: number[], listed = [1, 2]) => {
   const hooks = new Map<string, any>()
-  register(((event: string, ...rest: any[]) => hooks.set(event, rest.at(-1))) as any, {} as any)
+  const matchers = new Map<string, any>()
+  register(((event: string, ...rest: any[]) => {
+    hooks.set(event, rest.at(-1))
+    matchers.set(event, rest[0])
+  }) as any, {} as any)
   const store: Record<string, unknown> = {
     openQuestions: opened,
   }
@@ -143,6 +147,10 @@ const keyboardHooks = async (opened: number[], listed = [1, 2]) => {
     // 戻り値は、キーを端末の処理に通したかどうか
     press: async (event: { shift?: true; key?: string } = {}) => {
       let isPassed = false
+      // エンジンと同じく、登録したキーでなければフックに渡さない
+      if (![matchers.get('ui.key').key].flat().includes(event.key ?? 'return')) {
+        return true
+      }
       await hooks.get('ui.key')($, { key: 'return', ...event }, async () => {
         isPassed = true
 
@@ -882,22 +890,24 @@ test('? opens the help, scrolls the pane to it, and ? closes it', async () => {
   expect(keys.opened()).toEqual([1])
 })
 
-const mountHelp = async ($: any, on: any, { isOpen = true } = {}) => {
-  listHooks(on)
-  on('state.get', (_: unknown, e: { key: string }, next: any) =>
-    e.key === 'helpOpen' ? { value: { value: isOpen, version: 0 } } : next(e),
-  )
-  await $.session.start(CIEL)
-
-  return $.ui.mount(PANE)
-}
-
 const helpTexts = async (ui: any) => {
   const found = await ui.findAll({ type: 'Text' })
   const headerAt = found.findIndex((t: any) => t.text.endsWith(' 更新'))
   const firstGroupAt = found.findIndex((t: any) => t.text === 'ci（ABC-1）')
 
   return found.slice(headerAt + 1, firstGroupAt)
+}
+
+const mountHelp = async ($: any, on: any, { isOpen = true } = {}) => {
+  listHooks(on)
+  if (isOpen) {
+    on('state.get', (_: unknown, e: { key: string }, next: any) =>
+      e.key === 'helpOpen' ? { value: { value: true, version: 0 } } : next(e),
+    )
+  }
+  await $.session.start(CIEL)
+
+  return $.ui.mount(PANE)
 }
 
 test('the help is closed until it is opened', async ($, on) => {
