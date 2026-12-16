@@ -83,20 +83,51 @@ test('pressing a question opens its full text and detail, pressing again closes 
   await ui.unmount()
 })
 
-test('the pane lists one line per minion in status order', async ($, on) => {
+test('the pane lists two lines per minion in status order', async ($, on) => {
   listHooks(on)
 
   await $.session.start({ cwd: '/x/miya10kei/ciel', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount(PANE)
-  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
+  const found = await ui.findAll({ type: 'Text' })
+  const texts = found.map(t => t.text)
   const start = texts.indexOf('配下 4')
 
   expect(texts.slice(start + 1).filter(t => t !== '')).toEqual([
-    '● long', 'kurino #12', '59分',
-    '◆ build', 'dotfiles', '3分',
-    '○ wait ci', 'homelab', '23時間',
-    '- merge', 'homelab マージ待ち #3', '2日',
+    `● ${'x'.repeat(26)}`, 'kurino #12', '59分', 'long',
+    '◆ busy', 'dotfiles', '3分', 'build',
+    '○ ci', 'homelab', '23時間', 'wait ci',
+    '- other', 'homelab マージ待ち #3', '2日', 'merge',
   ])
+  expect(found.find(t => t.text === '◆ busy')?.props.color).toBe('#2ec4b6')
+  expect(found.find(t => t.text === 'build')?.props.color).toBe('#9aa3c7')
+  expect(found.find(t => t.text === 'build')?.props.wrap).toBe('truncate-end')
+
+  const boxes = await ui.findAll({ type: 'Box' })
+  const item = boxes.filter(
+    b => b.props.flexDirection === 'column' && b.text.includes('◆ busy') && !b.text.includes('○ ci'),
+  )
+  expect(item).toHaveLength(1)
+  expect(item[0]?.text).toContain('build')
+  expect(boxes.find(b => b.text === '◆ busy')?.props.flexShrink).toBe(0)
+  expect(boxes.find(b => b.text === 'dotfiles')?.props.flexShrink).toBe(1)
+  expect(found.find(t => t.text === 'dotfiles')?.props.wrap).toBe('truncate-end')
+  await ui.unmount()
+})
+
+test('a minion without a request has no second line', async ($, on) => {
+  on('fs.read', (_, e) => ({
+    value: JSON.stringify(e.path.endsWith('ledger.json') ? [{ minion: 'bare', status: '作業中' }] : []),
+  }))
+  on('command.register', () => ({ value: { command: 'ciel' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  const clock = mock.clock(on)
+
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount(PANE)
+  await clock.advance(5000)
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
+
+  expect(texts.slice(texts.indexOf('配下 1') + 1).filter(t => t !== '')).toEqual(['▸ bare'])
   await ui.unmount()
 })
 
