@@ -425,6 +425,11 @@ export const register: Register = on => {
     if (!isCiel || !e.shift || no === null) {
       return next(e)
     }
+    // 選んでいた問いが回答されて一覧から消えていれば、開閉しない
+    const s = await read($, snapshot)
+    if (!s?.groups.some(g => g.questions.some(q => q.no === no))) {
+      return next(e)
+    }
     await update($, openQuestions, list => toggleAlongside(list, no))
 
     return {}
