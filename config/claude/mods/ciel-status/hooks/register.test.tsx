@@ -256,15 +256,22 @@ test('a long status without parentheses is cut to 12 columns', async ($, on) => 
   await ui.unmount()
 })
 
-test('a long heading is cut to 12 columns', async ($, on) => {
-  listHooks(on, [{ no: 1, topic: 'a'.repeat(30), question: 'long heading' }])
+test('each heading takes its own line and its questions are indented by 2 under it', async ($, on) => {
+  const topic = 'a'.repeat(30)
+  listHooks(on, [
+    { no: 1, topic, question: 'first' },
+    { no: 2, topic, question: 'second' },
+  ])
 
   await $.session.start(CIEL)
   const ui = await $.ui.mount(PANE)
-  const widths = (await ui.findAll({ type: 'Box' })).map(b => b.props.width)
+  const boxes = await ui.findAll({ type: 'Box' })
+  const group = boxes.find(b => b.props.flexDirection === 'column' && b.text === `${topic}Q1 firstQ2 second`)
+  const rows = boxes.filter(b => b.props.paddingLeft === 2).map(b => b.text)
 
-  expect(widths).toContain(12)
-  expect(widths).not.toContain(30)
+  expect(group).toBeDefined()
+  expect(rows).toEqual(['Q1 first', 'Q2 second'])
+  expect((await ui.find({ type: 'Text', text: topic }))?.props.wrap).toBe('truncate-end')
   await ui.unmount()
 })
 

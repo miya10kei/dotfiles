@@ -16,7 +16,6 @@ const FINISHED = ['完了', '中断']
 const REVIEW_SUFFIX = '-review'
 const MINION_NAME_MAX_LENGTH = 32
 const POLL_MS = 5000
-const HEADING_MAX_COLUMNS = 12
 const STATUS_MAX_COLUMNS = 12
 // 「背景: 本文」の見出し。URL や時刻を拾わないように、半角コロンは後ろが空白か行末のときだけ
 const DETAIL_HEADING = /^([^\s:：、。]{1,10})(?:：|:(?=\s|$))\s*(.*)$/u
@@ -361,10 +360,6 @@ export const register: Register = on => {
       update($, openQuestions, list =>
         list.includes(no) ? list.filter(one => one !== no) : [...list, no],
       )
-    const headingColumns = Math.min(
-      HEADING_MAX_COLUMNS,
-      Math.max(0, ...s.groups.map(g => columnsOf(g.heading))),
-    )
     const headerColor = s.questionCount > 0 ? ALERT : SUB
     const detailColumns = Math.max(DETAIL_MIN_COLUMNS, e.props.bodyColumns - DETAIL_MARGIN_COLUMNS)
 
@@ -380,30 +375,24 @@ export const register: Register = on => {
         <Box flexDirection="column" overflowY="scroll">
           {s.groups.map(g => (
             <Box flexDirection="column" key={g.heading}>
-              {g.questions.map((q, i) => (
+              <Text bold color={INK} wrap="truncate-end">
+                {g.heading}
+              </Text>
+              {g.questions.map(q => (
                 <Box flexDirection="column" key={String(q.no)}>
-                  <Box gap={1} paddingLeft={1}>
-                    <Box width={headingColumns} flexShrink={0}>
-                      {i === 0 && (
-                        <Text bold color={INK} wrap="truncate-end">
-                          {g.heading}
+                  <Box flexDirection="column" paddingLeft={2}>
+                    {/* 枠に移ってすぐ Enter で開けるようにする。複数あれば最初の行が選ばれる */}
+                    <Button key={`q${q.no}`} plain autoFocus onPress={() => toggle(q.no)}>
+                      {/* Button 直下の Text は折り返すので、Box に入れて 1 行に切る */}
+                      <Box>
+                        <Text color={INK} wrap="truncate-end">
+                          <Text bold color={ALERT}>
+                            Q{q.no}
+                          </Text>{' '}
+                          {q.summary.replaceAll('\n', ' ')}
                         </Text>
-                      )}
-                    </Box>
-                    <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-                      {/* 枠に移ってすぐ Enter で開けるようにする。複数あれば最初の行が選ばれる */}
-                      <Button key={`q${q.no}`} plain autoFocus onPress={() => toggle(q.no)}>
-                        {/* Button 直下の Text は折り返すので、Box に入れて 1 行に切る */}
-                        <Box>
-                          <Text color={INK} wrap="truncate-end">
-                            <Text bold color={ALERT}>
-                              Q{q.no}
-                            </Text>{' '}
-                            {q.summary.replaceAll('\n', ' ')}
-                          </Text>
-                        </Box>
-                      </Button>
-                    </Box>
+                      </Box>
+                    </Button>
                   </Box>
                   {opened.includes(q.no) && (
                     <Box flexDirection="column" paddingLeft={2} marginBottom={1}>
