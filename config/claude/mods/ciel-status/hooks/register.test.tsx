@@ -1,5 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
+import { register } from './register'
+
 const PANE = {
   plugin: 'ciel-status',
   component: 'Pane',
@@ -85,11 +87,105 @@ test('pressing a question opens its full text and detail, pressing again closes 
   expect(await detailRows(ui)).toEqual(['┃ 【問い】', '┃   first question', '┃', '┃   first detail'])
 
   await ui.press({ key: 'q2' })
-  expect(await detailRows(ui)).toContain('┃   second')
-  expect(await detailRows(ui)).toContain('┃   first detail')
-
-  await ui.press({ key: 'q1' })
   expect(await detailRows(ui)).toEqual(['┃ 【問い】', '┃   second'])
+
+  await ui.press({ key: 'q2' })
+  expect(await detailRows(ui)).toEqual([])
+  await ui.unmount()
+})
+
+// テストの $ からは ui.key を起こせないので、フックを取り出して直接呼ぶ
+const keyboardHooks = async (opened: number[], listed = [1, 2]) => {
+  const hooks = new Map<string, any>()
+  register(((event: string, ...rest: any[]) => hooks.set(event, rest.at(-1))) as any, {} as any)
+  const store: Record<string, unknown> = {
+    openQuestions: opened,
+  }
+  const $ = {
+    command: { register: async () => ({}) },
+    clock: { every: () => ({ cancel: () => {} }), now: async () => NOW },
+    // ポーリングに snapshot を上書きさせないように、読み込みは終わらせない
+    fs: { read: () => new Promise(() => {}) },
+    state: {
+      get: async (ref: { key: string }) => ({ value: store[ref.key], version: 0 }),
+      set: async (ref: { key: string }, next: unknown) => {
+        store[ref.key] = next
+
+        return { isSet: true, version: 0 }
+      },
+    },
+  }
+  await hooks.get('session.start')($, CIEL, async () => ({}))
+  // session.start が snapshot を空にするので、その後で一覧を入れる
+  const groups = [{ heading: 't', questions: listed.map(no => ({ no })) }]
+  store.snapshot = { shape: 'snapshot-3', value: { groups } }
+
+  return {
+    opened: () => store.openQuestions,
+    select: (element?: string) => hooks.get('ui.focus')($, { element }, async () => ({})),
+    // 戻り値は、キーを端末の処理に通したかどうか
+    press: async (modifiers: { shift?: true } = {}) => {
+      let isPassed = false
+      await hooks.get('ui.key')($, { key: 'return', ...modifiers }, async () => {
+        isPassed = true
+
+        return {}
+      })
+
+      return isPassed
+    },
+  }
+}
+
+test('Shift+Enter opens and closes the selected question and keeps the others', async () => {
+  const keys = await keyboardHooks([1])
+  await keys.select('q2')
+
+  expect(await keys.press({ shift: true })).toBe(false)
+  expect(keys.opened()).toEqual([1, 2])
+
+  await keys.press({ shift: true })
+  expect(keys.opened()).toEqual([1])
+})
+
+test('Enter without Shift, and Shift+Enter with no question selected, are left to the engine', async () => {
+  const keys = await keyboardHooks([1])
+
+  expect(await keys.press({ shift: true })).toBe(true)
+  await keys.select('q2')
+  expect(await keys.press()).toBe(true)
+  await keys.select(undefined)
+  expect(await keys.press({ shift: true })).toBe(true)
+  expect(keys.opened()).toEqual([1])
+})
+
+test('Shift+Enter leaves a question that is no longer listed alone', async () => {
+  const keys = await keyboardHooks([1], [1])
+  await keys.select('q2')
+
+  expect(await keys.press({ shift: true })).toBe(true)
+  expect(keys.opened()).toEqual([1])
+})
+
+test('Enter on one of two open questions closes only that one', async ($, on) => {
+  listHooks(on)
+  // Shift+Enter で 2 件開いた後の状態から始める
+  let opened = [1, 2]
+  on('state.get', (_, e, next) => (e.key === 'openQuestions' ? { value: { value: opened, version: 0 } } : next(e)))
+  on('state.set', (_, e, next) => {
+    if (e.key !== 'openQuestions') {
+      return next(e)
+    }
+    opened = e.value as number[]
+
+    return { value: { isSet: true, version: 0 } }
+  })
+
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'q1' })
+
+  expect(opened).toEqual([2])
   await ui.unmount()
 })
 
