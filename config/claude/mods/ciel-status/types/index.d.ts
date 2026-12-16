@@ -1,5 +1,12 @@
-export type Minion = { minion: string; status: string; pr: string; request: string }
-export type Question = { no: number; question: string }
+export type Minion = {
+  minion: string
+  status: string
+  repo: string
+  pr: string
+  request: string
+  age: string
+}
+export type Question = { no: number; summary: string; question: string; detail: string }
 export type QuestionGroup = { heading: string; questions: Question[] }
 export type Snapshot = {
   error: string | null
@@ -11,6 +18,9 @@ export type Snapshot = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'ciel-status': { snapshot: Shaped<Snapshot | null> }
+    'ciel-status': {
+      snapshot: Shaped<Snapshot | null>
+      openQuestions: number[]
+    }
   }
 }
