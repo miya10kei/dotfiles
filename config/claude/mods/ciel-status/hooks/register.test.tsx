@@ -179,6 +179,10 @@ for (const [name, pick, reason] of [
   ['half-width parentheses', '2 (速い)', ['速い']],
   ['no parentheses', '2 速いから', ['速いから']],
   ['a period after the number', '2。速いから', ['速いから']],
+  ['a full-width number', '２（速い）', ['速い']],
+  ['a period after the parentheses', '2（速い）。', ['速い']],
+  ['a period after the sentence', '2 速いから。', ['速いから']],
+  ['a reason that starts with a digit', '2、3環境で動く', ['3環境で動く']],
   ['two pairs of parentheses', '2（速い）（安い）', ['（速い）（安い）']],
   ['no reason', '2', []],
 ] as const) {
@@ -208,6 +212,12 @@ for (const [name, detail] of [
   ['the number is out of range', `${OPTIONS}\nおすすめ: 12`],
   ['the number is zero', `${OPTIONS}\nおすすめ: 0`],
   ['there is no number', `${OPTIONS}\nおすすめ: 新しく作る`],
+  ['a word follows the number', `${OPTIONS}\nおすすめ: 2つとも進める`],
+  ['two numbers are listed', `${OPTIONS}\nおすすめ: 1、2`],
+  ['two numbers are joined', `${OPTIONS}\nおすすめ: 1と2`],
+  ['two numbers are spaced', `${OPTIONS}\nおすすめ: 1 と 2`],
+  ['two numbers have reasons', `${OPTIONS}\nおすすめ: 1（速い）、2（安い）`],
+  ['the number is on the next line', `${OPTIONS}\nおすすめ:\n1`],
   ['there are no options', 'おすすめ: 1（理由）'],
   ['the recommendation has more lines', `${OPTIONS}\nおすすめ: 1\n補足`],
 ] as const) {

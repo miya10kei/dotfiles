@@ -21,6 +21,9 @@ const STATUS_MAX_COLUMNS = 12
 // 「背景: 本文」の見出し。URL や時刻を拾わないように、半角コロンは後ろが空白か行末のときだけ
 const DETAIL_HEADING = /^([^\s:：、。]{1,10})(?:：|:(?=\s|$))\s*(.*)$/u
 const BULLET = /^-\s+/
+// 番号の後ろに別の番号が続く書き方。「1、2」「1 と 2」「1（理由）、2（理由）」
+const ANOTHER_NUMBER =
+  /(?:^|[）)])[\s、。]*(?:(?:と|か|や|および|及び|または|又は|・|,|，|&|＆|\/|／)\s*)?[0-9０-９]+(?=$|[\s、。（(]|と|か|や)/u
 const NO_LINE_START = '、。，．）」』】〕〉》］｝？！：；・,.)]}!?:;'
 // 詳細の左の字下げ 2 桁と、右端の余白 1 桁
 const DETAIL_MARGIN_COLUMNS = 3
@@ -119,7 +122,7 @@ const toDetailSections = (detail: string) => {
     const isBullet = BULLET.test(line)
     const heading = isBullet ? null : DETAIL_HEADING.exec(line)
     if (heading || sections.length === 0) {
-      sections.push({ title: heading?.[1] ?? null, items: [] })
+      sections.push({ title: heading?.[1] ?? null, isInline: (heading?.[2] ?? '') !== '', items: [] })
     }
     const text = heading ? (heading[2] ?? '') : line.replace(BULLET, '')
     if (text !== '') {
@@ -144,15 +147,21 @@ const unwrapParens = (text: string) => {
   return text
 }
 
-// 「おすすめ: <番号>（<理由>）」の 1 行を読む。行が複数あるものは、節のまま出すので読まない
+// 「おすすめ: <番号>（<理由>）」の 1 行を読む。読み方は ciel の状況ページとそろえる
 const toRecommendation = (section: DetailSection | undefined): Recommendation | null => {
-  const [item, ...others] = section?.items ?? []
-  if (item === undefined || item.isBullet || others.length > 0) {
+  // 次の行より後ろに本文があるものは、節のまま出すので読まない
+  const [item, ...others] = section?.isInline ? section.items : []
+  if (item === undefined || others.length > 0) {
     return null
   }
-  const m = /^(\d+)[.．。、:：]?\s*(.*)$/u.exec(item.text)
+  const m = /^([0-9０-９]+)(?=$|[\s、。（(])(.*)$/u.exec(item.text)
+  const rest = m?.[2] ?? ''
+  if (!m || ANOTHER_NUMBER.test(rest)) {
+    return null
+  }
+  const reason = rest.replace(/^[\s、。]+/u, '').replace(/。$/u, '').trim()
 
-  return m ? { no: Number(m[1]), reason: unwrapParens(m[2] ?? '') } : null
+  return { no: Number(m[1]?.normalize('NFKC')), reason: unwrapParens(reason) }
 }
 
 // 縦線を折り返した行にも付けるので、エンジンに任せずここで折り返す
