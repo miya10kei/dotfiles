@@ -4,6 +4,7 @@ import type { Register } from 'claude-code'
 import type {
   DetailSection,
   Minion,
+  Recommendation,
   Question,
   QuestionGroup,
   Snapshot,
@@ -20,6 +21,9 @@ const STATUS_MAX_COLUMNS = 12
 // 「背景: 本文」の見出し。URL や時刻を拾わないように、半角コロンは後ろが空白か行末のときだけ
 const DETAIL_HEADING = /^([^\s:：、。]{1,10})(?:：|:(?=\s|$))\s*(.*)$/u
 const BULLET = /^-\s+/
+// 番号の後ろに別の番号が続く書き方。「1、2」「1 と 2」「1（理由）、2（理由）」。「。」で区切った後ろは理由
+const ANOTHER_NUMBER =
+  /(?:^|[）)])\s*(?:(?:と|か|や|および|及び|または|又は|、|・|,|，|&|＆|\/|／)\s*)?[0-9０-９]/u
 const NO_LINE_START = '、。，．）」』】〕〉》］｝？！：；・,.)]}!?:;'
 // 詳細の左の字下げ 2 桁と、右端の余白 1 桁
 const DETAIL_MARGIN_COLUMNS = 3
@@ -118,7 +122,7 @@ const toDetailSections = (detail: string) => {
     const isBullet = BULLET.test(line)
     const heading = isBullet ? null : DETAIL_HEADING.exec(line)
     if (heading || sections.length === 0) {
-      sections.push({ title: heading?.[1] ?? null, items: [] })
+      sections.push({ title: heading?.[1] ?? null, isInline: (heading?.[2] ?? '') !== '', items: [] })
     }
     const text = heading ? (heading[2] ?? '') : line.replace(BULLET, '')
     if (text !== '') {
@@ -127,6 +131,37 @@ const toDetailSections = (detail: string) => {
   }
 
   return sections
+}
+
+// 「（理由）」のように全体を 1 組のかっこで囲んでいれば外す
+const unwrapParens = (text: string) => {
+  let depth = 0
+  const chars = [...text]
+  for (const [i, c] of chars.entries()) {
+    depth += '（('.includes(c) ? 1 : '）)'.includes(c) ? -1 : 0
+    if (depth === 0) {
+      return i > 0 && i === chars.length - 1 ? chars.slice(1, -1).join('').trim() : text
+    }
+  }
+
+  return text
+}
+
+// 「おすすめ: <番号>（<理由>）」の 1 行を読む。読み方は ciel の状況ページとそろえる
+const toRecommendation = (section: DetailSection | undefined): Recommendation | null => {
+  // 次の行より後ろに本文があるものは、節のまま出すので読まない
+  const [item, ...others] = section?.isInline ? section.items : []
+  if (item === undefined || others.length > 0) {
+    return null
+  }
+  const m = /^([0-9０-９]+)(?=$|[\s、。（(])(.*)$/u.exec(item.text)
+  const rest = m?.[2] ?? ''
+  if (!m || ANOTHER_NUMBER.test(rest)) {
+    return null
+  }
+  const reason = rest.replace(/^[\s、。]+/u, '').replace(/。+$/u, '').trim()
+
+  return { no: Number(m[1]?.normalize('NFKC')), reason: unwrapParens(reason) }
 }
 
 // 縦線を折り返した行にも付けるので、エンジンに任せずここで折り返す
@@ -185,7 +220,7 @@ const toWrapUnits = (text: string, width: number) => {
 const toDetailRows = (q: Question, columns: number) => {
   // 「┃ 」と本文の字下げで 4 桁
   const bodyColumns = columns - 4
-  const blank = { title: '', indent: '', marker: '', text: '', color: INK }
+  const blank = { title: '', indent: '', marker: '', markerColor: DETAIL_NUMBER_COLOR, text: '', color: INK }
   const heading = (title: string, color: string = DETAIL_HEADING_COLOR) => ({
     ...blank,
     title: `【${title}】`,
@@ -198,22 +233,40 @@ const toDetailRows = (q: Question, columns: number) => {
       ...blank,
       indent: `   ${' '.repeat(i === 0 ? 0 : width)}`,
       marker: i === 0 ? marker : '',
+      markerColor: marker === '・' || color === DETAIL_PICK_COLOR ? color : DETAIL_NUMBER_COLOR,
       text: line,
       color,
     }))
   }
   const rows = [heading('問い'), ...q.question.split('\n').flatMap(l => body(l))]
-  for (const { title, items } of toDetailSections(q.detail)) {
-    const isPick = title === 'おすすめ'
+  const sections = toDetailSections(q.detail)
+  // おすすめの節が 2 つ以上あるときは、どれも節のまま出す
+  const [pickSection, ...otherPicks] = sections.filter(s => s.title === 'おすすめ')
+  const optionSection = sections.find(s => s.title === '選択肢')
+  const optionCount = optionSection?.items.filter(i => i.isBullet).length ?? 0
+  const parsed = otherPicks.length === 0 ? toRecommendation(pickSection) : null
+  // 番号が選択肢の範囲内なら、節を出さずに選択肢の行で示す
+  const pick = parsed && parsed.no >= 1 && parsed.no <= optionCount ? parsed : null
+  for (const section of sections) {
+    if (pick && section === pickSection) {
+      continue
+    }
+    const { title, items } = section
+    const isPickSection = title === 'おすすめ'
     rows.push(blank)
     if (title !== null) {
-      rows.push(heading(title, isPick ? DETAIL_PICK_COLOR : DETAIL_HEADING_COLOR))
+      rows.push(heading(title, isPickSection ? DETAIL_PICK_COLOR : DETAIL_HEADING_COLOR))
     }
     const isNumbered = title === '選択肢' && items.filter(i => i.isBullet).length > 1
     let no = 0
     for (const { isBullet, text } of items) {
-      const marker = isBullet ? (isNumbered ? `${++no}. ` : '・') : ''
-      rows.push(...body(text, marker, isPick ? DETAIL_PICK_COLOR : INK))
+      no += isBullet ? 1 : 0
+      const marker = isBullet ? (isNumbered ? `${no}. ` : '・') : ''
+      const isPicked = isBullet && section === optionSection && no === pick?.no
+      rows.push(...body(text, marker, isPickSection || isPicked ? DETAIL_PICK_COLOR : INK))
+      if (isPicked && pick?.reason) {
+        rows.push(...body(`理由: ${pick.reason}`, ' '.repeat(columnsOf(marker)), DETAIL_PICK_COLOR))
+      }
     }
   }
 
@@ -403,7 +456,7 @@ export const register: Register = on => {
                           {row.title !== '' && <Text bold>{row.title}</Text>}
                           {row.indent}
                           {row.marker !== '' && (
-                            <Text color={row.marker === '・' ? row.color : DETAIL_NUMBER_COLOR}>
+                            <Text color={row.markerColor}>
                               {row.marker}
                             </Text>
                           )}

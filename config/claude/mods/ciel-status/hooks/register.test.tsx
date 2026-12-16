@@ -138,6 +138,108 @@ test('the detail tells headings, bullets and plain lines apart, and numbers seve
   await ui.unmount()
 })
 
+const OPTIONS = '選択肢:\n- 新しく作る\n- 既存を使う'
+const MERGED = ['┃ 【問い】', '┃   q', '┃', '┃ 【選択肢】']
+
+test('the recommended option is colored with its reason under it instead of a section', async ($, on) => {
+  const detail = `おすすめ: 1（専用（分離）になり、長い理由は折り返す）\n${OPTIONS}`
+  const ui = await openDetail($, on, { question: 'q', detail }, 27)
+  const rows = await detailRows(ui)
+
+  expect(rows).toEqual([
+    ...MERGED,
+    '┃   1. 新しく作る',
+    '┃      理由: 専用（分',
+    '┃      離）になり、長い',
+    '┃      理由は折り返す',
+    '┃   2. 既存を使う',
+  ])
+  const found = await ui.findAll({ type: 'Text' })
+  const colorOf = (text: string) => found.find((t: any) => t.text === text)?.props.color
+  expect(rows.slice(4, 8).map(colorOf)).toEqual(['success', 'success', 'success', 'success'])
+  expect(colorOf('1. ')).toBe('success')
+  expect(colorOf('2. ')).toBe('warning')
+  expect(colorOf('┃   2. 既存を使う')).toBe('#e6e9f5')
+  await ui.unmount()
+})
+
+test('every wrapped line of the recommended option is colored', async ($, on) => {
+  const detail = '選択肢:\n- あ\n- あいうえおかきくけこ\nおすすめ: 2'
+  const ui = await openDetail($, on, { question: 'q', detail }, 21)
+  const rows = await detailRows(ui)
+
+  expect(rows.slice(4)).toEqual(['┃   1. あ', '┃   2. あいうえお', '┃      かきくけこ'])
+  const found = await ui.findAll({ type: 'Text' })
+  const colorOf = (text: string) => found.find((t: any) => t.text === text)?.props.color
+  expect(rows.slice(5).map(colorOf)).toEqual(['success', 'success'])
+  await ui.unmount()
+})
+
+for (const [name, pick, reason] of [
+  ['half-width parentheses', '2 (速い)', ['速い']],
+  ['no parentheses', '2 速いから', ['速いから']],
+  ['a period after the number', '2。速いから', ['速いから']],
+  ['a full-width number', '２（速い）', ['速い']],
+  ['periods after the parentheses', '2（速い）。。', ['速い']],
+  ['a period after the sentence', '2 速いから。', ['速いから']],
+  ['a reason that starts with a digit after a period', '2。3環境で動く', ['3環境で動く']],
+  ['two pairs of parentheses', '2（速い）（安い）', ['（速い）（安い）']],
+  ['no reason', '2', []],
+] as const) {
+  test(`the reason of the recommendation: ${name}`, async ($, on) => {
+    const ui = await openDetail($, on, { question: 'q', detail: `${OPTIONS}\nおすすめ: ${pick}` })
+
+    expect(await detailRows(ui)).toEqual([
+      ...MERGED,
+      '┃   1. 新しく作る',
+      '┃   2. 既存を使う',
+      ...reason.map(r => `┃      理由: ${r}`),
+    ])
+    await ui.unmount()
+  })
+}
+
+test('a single recommended option keeps the bullet mark in the pick color', async ($, on) => {
+  const ui = await openDetail($, on, { question: 'q', detail: '選択肢:\n- これだけ\nおすすめ: 1' })
+  const found = await ui.findAll({ type: 'Text' })
+
+  expect(await detailRows(ui)).toEqual([...MERGED, '┃   ・これだけ'])
+  expect(found.find((t: any) => t.text === '・')?.props.color).toBe('success')
+  await ui.unmount()
+})
+
+for (const [name, detail] of [
+  ['the number is out of range', `${OPTIONS}\nおすすめ: 12`],
+  ['the number is zero', `${OPTIONS}\nおすすめ: 0`],
+  ['there is no number', `${OPTIONS}\nおすすめ: 新しく作る`],
+  ['a word follows the number', `${OPTIONS}\nおすすめ: 2つとも進める`],
+  ['two numbers are listed', `${OPTIONS}\nおすすめ: 1、2`],
+  ['two numbers are joined', `${OPTIONS}\nおすすめ: 1と2`],
+  ['two numbers are spaced', `${OPTIONS}\nおすすめ: 1 と 2`],
+  ['two numbers have reasons', `${OPTIONS}\nおすすめ: 1（速い）、2（安い）`],
+  ['a sentence follows two numbers', `${OPTIONS}\nおすすめ: 1、2が速い`],
+  ['an order follows two numbers', `${OPTIONS}\nおすすめ: 1、2の順`],
+  ['a comma is followed by a digit', `${OPTIONS}\nおすすめ: 2、3環境で動く`],
+  ['there are two recommendation lines', `${OPTIONS}\nおすすめ: 2\nおすすめ: 1`],
+  ['the number is on the next line', `${OPTIONS}\nおすすめ:\n1`],
+  ['there are no options', 'おすすめ: 1（理由）'],
+  ['the recommendation has more lines', `${OPTIONS}\nおすすめ: 1\n補足`],
+] as const) {
+  test(`the recommendation section stays when ${name}`, async ($, on) => {
+    const ui = await openDetail($, on, { question: 'q', detail })
+    const rows = await detailRows(ui)
+
+    expect(rows).toContain('┃ 【おすすめ】')
+    expect(rows.join('\n')).not.toContain('理由:')
+    const found = await ui.findAll({ type: 'Text' })
+    const optionColors = found
+      .filter((t: any) => /^┃ +\d\. /.test(t.text))
+      .map((t: any) => t.props.color)
+    expect(optionColors).not.toContain('success')
+    await ui.unmount()
+  })
+}
+
 test('a single option keeps the bullet mark', async ($, on) => {
   const ui = await openDetail($, on, { question: 'q', detail: '選択肢:\n- これだけ' })
 
