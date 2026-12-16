@@ -26,6 +26,7 @@ declare module 'claude-code' {
     'ciel-status': {
       snapshot: Shaped<Snapshot | null>
       openQuestions: number[]
+      helpOpen: boolean
     }
   }
 }

@@ -53,10 +53,33 @@ const DETAIL_HEADING_COLOR = 'suggestion'
 const DETAIL_PICK_COLOR = 'success'
 const DETAIL_NUMBER_COLOR = 'warning'
 const OTHER = { status: 'それ以外', mark: '-', color: SUB }
+// alt+l と j / k は keybindings.json の割り当て。変えるときはここも直す
+const HELP_KEYS = [
+  'alt+l  枠へ移る',
+  'j / k  下と上へ移る',
+  'Enter  その問いだけ開く。開いていれば閉じる',
+  'Shift+Enter  ほかを閉じずに開閉する',
+  '?  このヘルプを開閉する',
+  'Esc  チャットへ戻る（枠は開いたまま）',
+]
+const HELP_ROWS: { text: string; color: string; isHeading?: true }[] = [
+  { text: '【キー】', color: INK, isHeading: true },
+  ...HELP_KEYS.map(text => ({ text, color: INK })),
+  { text: '【配下の印と色】', color: INK, isHeading: true },
+  ...[...STATUS_STYLES, OTHER].map(({ mark, status, color }) => ({
+    text: `${mark} ${status}`,
+    color,
+  })),
+  { text: '【詳細の色】', color: INK, isHeading: true },
+  { text: '【見出し】は青（【おすすめ】は緑）', color: DETAIL_HEADING_COLOR },
+  { text: '選択肢の番号は黄', color: DETAIL_NUMBER_COLOR },
+  { text: 'おすすめの行は緑', color: DETAIL_PICK_COLOR },
+]
 
 const snapshot = atom({ plugin: 'ciel-status', key: 'snapshot' } as const, null, {
   shape: 'snapshot-3',
 })
+const helpOpen = atom({ plugin: 'ciel-status', key: 'helpOpen' } as const, false)
 // snapshot はポーリングのたびに作り直すので、開いている問いは別に持つ
 const openQuestions = atom({ plugin: 'ciel-status', key: 'openQuestions' } as const, [])
 
@@ -76,6 +99,15 @@ type PendingRow = {
   question?: string
   summary?: string | null
   detail?: string | null
+}
+
+const moveSelection = async ($: any, key: string) => {
+  const { deny } = await $.ui.focus({ requestId: PANE, key })
+  if (deny) {
+    await $.ui.log(`ciel: 選択を移せません: ${deny}`, { to: 'debug' })
+  }
+
+  return !deny
 }
 
 const prNumber = (url: string | null | undefined) => {
@@ -368,6 +400,16 @@ const toGroupHeading = (key: string, members: PendingRow[]) => {
   return suffix ? `${key}（${suffix}）` : key || '(なし)'
 }
 
+// 行が消えると選択の印は同じ順番の行に残るので、先頭の help の行へ移してから消し、印を先頭の問いに付ける。
+// 印が付く問いには ui.focus が起きないので、呼び出し側が Shift+Enter の相手にする番号を返す。移せなければ undefined
+const closeHelp = async ($: any): Promise<number | null | undefined> => {
+  const first = (await read($, snapshot))?.groups[0]?.questions[0]?.no
+  const isMoved = await moveSelection($, 'help')
+  await update($, helpOpen, () => false)
+
+  return isMoved ? (first ?? null) : undefined
+}
+
 const collect = async ($: any): Promise<Snapshot> => {
   const now = await $.clock.now()
   const d = new Date(now)
@@ -396,6 +438,8 @@ export const register: Register = on => {
   let cancelPoll: (() => void) | null = null
   // ペインで選ばれている問いの番号。Shift+Enter の相手を決める
   let focusedNo: number | null = null
+  let isHelpRowFocused = false
+
 
   on('session.start', async ($, e, next) => {
     cancelPoll?.()
@@ -445,15 +489,46 @@ export const register: Register = on => {
     if (!result.deny) {
       const no = /^q(\d+)$/.exec(e.element ?? '')?.[1]
       focusedNo = no === undefined ? null : Number(no)
+      isHelpRowFocused = e.element === 'help'
     }
 
     return result
   })
 
-  // Shift+Enter はほかの詳細を閉じずに開閉する。Enter は Button の onPress に任せる
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => {
+  // ? はヘルプを開閉する。Shift+Enter はほかの詳細を閉じずに開閉する。問いの Enter は Button の onPress に任せる
+  on('ui.key', { component: 'Pane', requestId: PANE, key: ['return', '?'] }, async ($, e, next) => {
+    if (!isCiel) {
+      return next(e)
+    }
+    if (e.key === '?') {
+      if (await read($, helpOpen)) {
+        const no = await closeHelp($)
+        if (no !== undefined) {
+          focusedNo = no
+          isHelpRowFocused = false
+        }
+      } else {
+        await update($, helpOpen, () => true)
+        // ヘルプは一覧の先頭に出る。エンジンは選択の移動先を見える位置にするので、ヘルプの 1 行目へ移す
+        await moveSelection($, 'help')
+      }
+
+      return {}
+    }
+    // help の行は、エンジンに渡すと枠がキーを受け取らなくなる。Enter は ? と同じくここで閉じ、Shift+Enter は何もしない
+    if (isHelpRowFocused && (await read($, helpOpen))) {
+      if (!e.shift) {
+        const no = await closeHelp($)
+        if (no !== undefined) {
+          focusedNo = no
+          isHelpRowFocused = false
+        }
+      }
+
+      return {}
+    }
     const no = focusedNo
-    if (!isCiel || !e.shift || no === null) {
+    if (!e.shift || no === null) {
       return next(e)
     }
     // 選んでいた問いが回答されて一覧から消えていれば、開閉しない
@@ -475,7 +550,7 @@ export const register: Register = on => {
     if (s === null) {
       return <Text color={SUB}>読み込み中…</Text>
     }
-    const opened = await read($, openQuestions)
+    const [opened, isHelpOpen] = await Promise.all([read($, openQuestions), read($, helpOpen)])
     const toggle = (no: number) => update($, openQuestions, list => toggleAlone(list, no))
     const headerColor = s.questionCount > 0 ? ALERT : SUB
     const detailColumns = Math.max(MIN_COLUMNS, e.props.bodyColumns - DETAIL_MARGIN_COLUMNS)
@@ -492,6 +567,18 @@ export const register: Register = on => {
         </Box>
         {s.error !== null && <Text color={ALERT}>{wrapIndented(s.error, lineColumns)}</Text>}
         <Box flexDirection="column" overflowY="scroll">
+          {isHelpOpen && (
+            <Box flexDirection="column" marginBottom={1}>
+              <Button key="help" plain onPress={() => {}}>
+                <Text color={INK}>{wrapIndented('ヘルプ（Enter で閉じる）', lineColumns - BUTTON_COLUMNS, 2)}</Text>
+              </Button>
+              {HELP_ROWS.map(row => (
+                <Text key={row.text} bold={row.isHeading} color={row.color}>
+                  {wrapIndented(row.text, lineColumns, 2)}
+                </Text>
+              ))}
+            </Box>
+          )}
           {s.groups.map(g => (
             <Box flexDirection="column" key={g.heading}>
               <Text bold color={INK}>

@@ -101,13 +101,30 @@ test('pressing a question opens its full text and detail, pressing again closes 
 })
 
 // テストの $ からは ui.key を起こせないので、フックを取り出して直接呼ぶ
-const keyboardHooks = async (opened: number[], listed = [1, 2]) => {
+const keyboardHooks = async (opened: number[], listed = [1, 2], { focusDeny = '' } = {}) => {
   const hooks = new Map<string, any>()
-  register(((event: string, ...rest: any[]) => hooks.set(event, rest.at(-1))) as any, {} as any)
+  const matchers = new Map<string, any>()
+  register(((event: string, ...rest: any[]) => {
+    hooks.set(event, rest.at(-1))
+    matchers.set(event, rest[0])
+  }) as any, {} as any)
   const store: Record<string, unknown> = {
     openQuestions: opened,
   }
+  const focuses: unknown[] = []
+  const logs: unknown[][] = []
   const $ = {
+    ui: {
+      // エンジンと同じく、選択の移動は ui.focus のフックを通る
+      focus: async (args: { key: string }) => {
+        focuses.push(args)
+
+        return hooks.get('ui.focus')($, { element: args.key }, async () => (focusDeny ? { deny: focusDeny } : {}))
+      },
+      log: async (...args: unknown[]) => {
+        logs.push(args)
+      },
+    },
     command: { register: async () => ({}) },
     clock: { every: () => ({ cancel: () => {} }), now: async () => NOW },
     env: { get: async (name: string) => (name === 'HOME' ? '/home/test' : undefined) },
@@ -129,11 +146,19 @@ const keyboardHooks = async (opened: number[], listed = [1, 2]) => {
 
   return {
     opened: () => store.openQuestions,
+    helpOpen: () => store.helpOpen,
+    focuses,
+    logs,
     select: (element?: string) => hooks.get('ui.focus')($, { element }, async () => ({})),
     // 戻り値は、キーを端末の処理に通したかどうか
-    press: async (modifiers: { shift?: true } = {}) => {
+    press: async (event: { shift?: true; key?: string } = {}) => {
       let isPassed = false
-      await hooks.get('ui.key')($, { key: 'return', ...modifiers }, async () => {
+      // matcher の key にないキーはフックに届かないので、ここでも渡さない
+      const pressed = { key: 'return', ...event }
+      if (![matchers.get('ui.key').key].flat().includes(pressed.key)) {
+        return true
+      }
+      await hooks.get('ui.key')($, pressed, async () => {
         isPassed = true
 
         return {}
@@ -857,4 +882,166 @@ test('a long detail heading wraps like the body', async ($, on) => {
   const found = await ui.findAll({ type: 'Text' })
   expect(found.find((t: any) => t.text === '九十】')?.props.bold).toBe(true)
   await ui.unmount()
+})
+
+test('? opens the help and moves the selection to its first row, and ? closes it', async () => {
+  const keys = await keyboardHooks([])
+  await keys.select('q2')
+
+  expect(await keys.press({ key: '?', shift: true })).toBe(false)
+  expect(keys.helpOpen()).toBe(true)
+  expect(keys.focuses).toEqual([{ requestId: 'ciel-status', key: 'help' }])
+  // ヘルプの行の Shift+Enter は受け取って何もしない
+  expect(await keys.press({ shift: true })).toBe(false)
+  expect(keys.helpOpen()).toBe(true)
+  expect(keys.opened()).toEqual([])
+
+  expect(await keys.press({ key: '?' })).toBe(false)
+  expect(keys.helpOpen()).toBe(false)
+  // 行が消えると印は同じ順番に残るので、先頭の help の行へ移してから消す
+  expect(keys.focuses.at(-1)).toEqual({ requestId: 'ciel-status', key: 'help' })
+  // 閉じた直後の Shift+Enter は先頭の問いを開く
+  expect(await keys.press({ shift: true })).toBe(false)
+  expect(keys.opened()).toEqual([1])
+})
+
+test('with no question, ? still moves the selection to the help', async () => {
+  const keys = await keyboardHooks([], [])
+
+  expect(await keys.press({ key: '?' })).toBe(false)
+  expect(keys.focuses).toEqual([{ requestId: 'ciel-status', key: 'help' }])
+})
+
+test('a refused move of the selection is logged and leaves the selection', async () => {
+  const keys = await keyboardHooks([], [1, 2], { focusDeny: 'no keys' })
+  await keys.select('q2')
+  await keys.press({ key: '?' })
+
+  expect(keys.helpOpen()).toBe(true)
+  expect(keys.logs).toEqual([['ciel: 選択を移せません: no keys', { to: 'debug' }]])
+  await keys.press({ shift: true })
+  expect(keys.opened()).toEqual([2])
+})
+
+test('Enter on the first row of the help closes it in the key hook, then Shift+Enter opens the first question', async () => {
+  const keys = await keyboardHooks([2])
+  await keys.press({ key: '?' })
+
+  expect(await keys.press()).toBe(false)
+  expect(keys.helpOpen()).toBe(false)
+  // 行が消えると印は同じ順番に残るので、先頭の help の行へ移してから消す
+  expect(keys.focuses.at(-1)).toEqual({ requestId: 'ciel-status', key: 'help' })
+  expect(await keys.press({ shift: true })).toBe(false)
+  expect(keys.opened()).toEqual([2, 1])
+})
+
+const helpTexts = async (ui: any) => {
+  const found = await ui.findAll({ type: 'Text' })
+  const headerAt = found.findIndex((t: any) => t.text.endsWith(' 更新'))
+  const firstGroupAt = found.findIndex((t: any) => t.text === 'ci（ABC-1）')
+
+  return found.slice(headerAt + 1, firstGroupAt)
+}
+
+const mountHelp = async ($: any, on: any, { isOpen = true } = {}) => {
+  listHooks(on)
+  if (isOpen) {
+    on('state.get', (_: unknown, e: { key: string }, next: any) =>
+      e.key === 'helpOpen' ? { value: { value: true, version: 0 } } : next(e),
+    )
+  }
+  await $.session.start(CIEL)
+
+  return $.ui.mount(PANE)
+}
+
+test('the help is closed until it is opened', async ($, on) => {
+  const ui = await mountHelp($, on, { isOpen: false })
+
+  expect(await helpTexts(ui)).toEqual([])
+  await ui.unmount()
+})
+
+test('the open help lists the keys under the header', async ($, on) => {
+  const ui = await mountHelp($, on)
+
+  expect((await helpTexts(ui)).map((t: any) => t.text).slice(0, 8)).toEqual([
+    'ヘルプ（Enter で閉じる）',
+    '【キー】',
+    'alt+l  枠へ移る',
+    'j / k  下と上へ移る',
+    'Enter  その問いだけ開く。開いていれば閉じる',
+    'Shift+Enter  ほかを閉じずに開閉する',
+    '?  このヘルプを開閉する',
+    'Esc  チャットへ戻る（枠は開いたまま）',
+  ])
+  await ui.unmount()
+})
+
+test('the help shows every mark and detail color as the pane draws them', async ($, on) => {
+  const ui = await mountHelp($, on)
+  const rows = (await helpTexts(ui)).map((t: any) => [t.text, t.props.color])
+
+  expect(rows.slice(8)).toEqual([
+    ['【配下の印と色】', '#e6e9f5'],
+    ['● 回答待ち', '#ff6b4a'],
+    ['▸ 作業中', '#6ea8ff'],
+    ['◆ レビュー中', '#2ec4b6'],
+    ['○ CI待ち', '#e5c07b'],
+    ['◇ レビュー待ち', '#c39bff'],
+    ['- それ以外', '#9aa3c7'],
+    ['【詳細の色】', '#e6e9f5'],
+    ['【見出し】は青（【おすすめ】は緑）', 'suggestion'],
+    ['選択肢の番号は黄', 'warning'],
+    ['おすすめの行は緑', 'success'],
+  ])
+  await ui.unmount()
+})
+
+test('the help wraps, not cuts, in a 30 column pane', async ($, on) => {
+  const wide = await mountHelp($, on)
+  const whole = squash((await helpTexts(wide)).map((t: any) => t.text).join(''))
+  await wide.unmount()
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 30 } })
+  const found = await helpTexts(ui)
+
+  expect(squash(found.map((t: any) => t.text).join(''))).toBe(whole)
+  expect(found.filter((t: any) => String(t.props.wrap).startsWith('truncate'))).toEqual([])
+  for (const line of found.flatMap((t: any) => t.text.split('\n'))) {
+    expect(widthOf(line)).toBeLessThanOrEqual(29)
+  }
+  expect(found.map((t: any) => t.text)).toContain('Enter  その問いだけ開く。開\n  いていれば閉じる')
+  await ui.unmount()
+})
+
+// onPress で閉じると、押した行が消えて枠がキーを受け取らなくなる
+test('clicking the first row of the help leaves it open', async ($, on) => {
+  listHooks(on)
+  on('state.get', (_, e, next) => (e.key === 'helpOpen' ? { value: { value: true, version: 0 } } : next(e)))
+  const written: string[] = []
+  on('state.set', (_, e, next) => {
+    if (e.key === 'helpOpen') {
+      written.push(e.key)
+    }
+
+    return next(e)
+  })
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount(PANE)
+
+  expect((await ui.findAll({ type: 'Button' }))[0]?.text).toBe('ヘルプ（Enter で閉じる）')
+  await ui.press({ key: 'help' })
+  expect(written).toEqual([])
+  await ui.unmount()
+})
+
+test('closing the help from a lower row leaves Shift+Enter on the first question', async () => {
+  const keys = await keyboardHooks([])
+  await keys.press({ key: '?' })
+  await keys.select('q2')
+  await keys.press({ key: '?' })
+  await keys.press({ shift: true })
+
+  expect(keys.focuses.at(-1)).toEqual({ requestId: 'ciel-status', key: 'help' })
+  expect(keys.opened()).toEqual([1])
 })
