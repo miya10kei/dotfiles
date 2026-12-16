@@ -107,7 +107,15 @@ const keyboardHooks = async (opened: number[], listed = [1, 2]) => {
   const store: Record<string, unknown> = {
     openQuestions: opened,
   }
+  const scrolls: unknown[] = []
   const $ = {
+    ui: {
+      scroll: async (args: unknown) => {
+        scrolls.push(args)
+
+        return {}
+      },
+    },
     command: { register: async () => ({}) },
     clock: { every: () => ({ cancel: () => {} }), now: async () => NOW },
     env: { get: async (name: string) => (name === 'HOME' ? '/home/test' : undefined) },
@@ -129,9 +137,11 @@ const keyboardHooks = async (opened: number[], listed = [1, 2]) => {
 
   return {
     opened: () => store.openQuestions,
+    helpOpen: () => store.helpOpen,
+    scrolls,
     select: (element?: string) => hooks.get('ui.focus')($, { element }, async () => ({})),
     // 戻り値は、キーを端末の処理に通したかどうか
-    press: async (modifiers: { shift?: true } = {}) => {
+    press: async (modifiers: { shift?: true; key?: string } = {}) => {
       let isPassed = false
       await hooks.get('ui.key')($, { key: 'return', ...modifiers }, async () => {
         isPassed = true
@@ -856,5 +866,95 @@ test('a long detail heading wraps like the body', async ($, on) => {
   expect((await detailRows(ui)).slice(3)).toEqual(['┃ 【一二三四五六七八', '┃   九十】', '┃   本文'])
   const found = await ui.findAll({ type: 'Text' })
   expect(found.find((t: any) => t.text === '九十】')?.props.bold).toBe(true)
+  await ui.unmount()
+})
+
+test('? opens the help, scrolls the pane to it, and ? closes it', async () => {
+  const keys = await keyboardHooks([1])
+
+  expect(await keys.press({ key: '?', shift: true })).toBe(false)
+  expect(keys.helpOpen()).toBe(true)
+  expect(keys.scrolls).toEqual([{ in: 'ciel-status', to: 'start' }])
+
+  expect(await keys.press({ key: '?' })).toBe(false)
+  expect(keys.helpOpen()).toBe(false)
+  expect(keys.scrolls).toHaveLength(1)
+  expect(keys.opened()).toEqual([1])
+})
+
+const mountHelp = async ($: any, on: any, { isOpen = true, bodyColumns = 60 } = {}) => {
+  listHooks(on)
+  on('state.get', (_: unknown, e: { key: string }, next: any) =>
+    e.key === 'helpOpen' ? { value: { value: isOpen, version: 0 } } : next(e),
+  )
+  await $.session.start(CIEL)
+
+  return $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns } })
+}
+
+// ヘッダーの次から最初の見出しの前まで
+const helpTexts = async (ui: any) => {
+  const found = await ui.findAll({ type: 'Text' })
+  const start = found.findIndex((t: any) => t.text.endsWith(' 更新'))
+  const end = found.findIndex((t: any) => t.text === 'ci（ABC-1）')
+
+  return found.slice(start + 1, end)
+}
+
+test('the help is closed until it is opened', async ($, on) => {
+  const ui = await mountHelp($, on, { isOpen: false })
+
+  expect(await helpTexts(ui)).toEqual([])
+  await ui.unmount()
+})
+
+test('the open help lists the keys under the header', async ($, on) => {
+  const ui = await mountHelp($, on)
+
+  expect((await helpTexts(ui)).map((t: any) => t.text).slice(0, 7)).toEqual([
+    '【キー】',
+    'alt+l  枠へ移る',
+    'j / k  下と上へ移る',
+    'Enter  その問いだけ開く。開いていれば閉じる',
+    'Shift+Enter  ほかを閉じずに開閉する',
+    '?  このヘルプを開閉する',
+    'Esc  チャットへ戻る（枠は開いたまま）',
+  ])
+  await ui.unmount()
+})
+
+test('the help shows every mark and detail color as the pane draws them', async ($, on) => {
+  const ui = await mountHelp($, on)
+  const rows = (await helpTexts(ui)).map((t: any) => [t.text, t.props.color])
+
+  expect(rows.slice(7)).toEqual([
+    ['【配下の印と色】', '#e6e9f5'],
+    ['● 回答待ち', '#ff6b4a'],
+    ['▸ 作業中', '#6ea8ff'],
+    ['◆ レビュー中', '#2ec4b6'],
+    ['○ CI待ち', '#e5c07b'],
+    ['◇ レビュー待ち', '#c39bff'],
+    ['- それ以外', '#9aa3c7'],
+    ['【詳細の色】', '#e6e9f5'],
+    ['【見出し】は青', 'suggestion'],
+    ['選択肢の番号は黄', 'warning'],
+    ['おすすめの行は緑', 'success'],
+  ])
+  await ui.unmount()
+})
+
+test('the help wraps, not cuts, in a 30 column pane', async ($, on) => {
+  const wide = await mountHelp($, on)
+  const whole = squash((await helpTexts(wide)).map((t: any) => t.text).join(''))
+  await wide.unmount()
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 30 } })
+  const found = await helpTexts(ui)
+
+  expect(squash(found.map((t: any) => t.text).join(''))).toBe(whole)
+  expect(found.filter((t: any) => String(t.props.wrap).startsWith('truncate'))).toEqual([])
+  for (const line of found.flatMap((t: any) => t.text.split('\n'))) {
+    expect(widthOf(line)).toBeLessThanOrEqual(29)
+  }
+  expect(found.map((t: any) => t.text)).toContain('Enter  その問いだけ開く。開\n  いていれば閉じる')
   await ui.unmount()
 })

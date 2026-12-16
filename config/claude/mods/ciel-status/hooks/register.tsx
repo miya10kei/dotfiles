@@ -53,10 +53,20 @@ const DETAIL_HEADING_COLOR = 'suggestion'
 const DETAIL_PICK_COLOR = 'success'
 const DETAIL_NUMBER_COLOR = 'warning'
 const OTHER = { status: 'それ以外', mark: '-', color: SUB }
+// config/claude/keybindings.json の割り当て（alt+l、j、k）と、この mod とエンジンのキー
+const HELP_KEYS = [
+  'alt+l  枠へ移る',
+  'j / k  下と上へ移る',
+  'Enter  その問いだけ開く。開いていれば閉じる',
+  'Shift+Enter  ほかを閉じずに開閉する',
+  '?  このヘルプを開閉する',
+  'Esc  チャットへ戻る（枠は開いたまま）',
+]
 
 const snapshot = atom({ plugin: 'ciel-status', key: 'snapshot' } as const, null, {
   shape: 'snapshot-3',
 })
+const helpOpen = atom({ plugin: 'ciel-status', key: 'helpOpen' } as const, false)
 // snapshot はポーリングのたびに作り直すので、開いている問いは別に持つ
 const openQuestions = atom({ plugin: 'ciel-status', key: 'openQuestions' } as const, [])
 
@@ -225,6 +235,22 @@ const toggleAlongside = (list: number[], no: number) =>
 // no の詳細だけを開く。開いていれば no を閉じる
 const toggleAlone = (list: number[], no: number) =>
   list.includes(no) ? list.filter(one => one !== no) : [no]
+
+// ヘルプの行。配下の印と色は一覧の表示と同じ値から作る
+const toHelpRows = () => [
+  { text: '【キー】', color: INK, isHeading: true },
+  ...HELP_KEYS.map(text => ({ text, color: INK, isHeading: false })),
+  { text: '【配下の印と色】', color: INK, isHeading: true },
+  ...[...STATUS_STYLES, OTHER].map(({ mark, status, color }) => ({
+    text: `${mark} ${status}`,
+    color,
+    isHeading: false,
+  })),
+  { text: '【詳細の色】', color: INK, isHeading: true },
+  { text: '【見出し】は青', color: DETAIL_HEADING_COLOR, isHeading: false },
+  { text: '選択肢の番号は黄', color: DETAIL_NUMBER_COLOR, isHeading: false },
+  { text: 'おすすめの行は緑', color: DETAIL_PICK_COLOR, isHeading: false },
+]
 
 // 開いた詳細の行。縦線より後ろを、見出し (title) か、字下げ・印・本文に分ける
 const toDetailRows = (q: Question, columns: number) => {
@@ -450,8 +476,18 @@ export const register: Register = on => {
     return result
   })
 
-  // Shift+Enter はほかの詳細を閉じずに開閉する。Enter は Button の onPress に任せる
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => {
+  // ? はヘルプを開閉する。Shift+Enter はほかの詳細を閉じずに開閉し、Enter は Button の onPress に任せる
+  on('ui.key', { component: 'Pane', requestId: PANE, key: ['return', '?'] }, async ($, e, next) => {
+    if (isCiel && e.key === '?') {
+      const isOpening = !(await read($, helpOpen))
+      await update($, helpOpen, () => isOpening)
+      // ヘルプは先頭に出るので、下へスクロールしていても見えるようにする
+      if (isOpening) {
+        await $.ui.scroll({ in: PANE, to: 'start' })
+      }
+
+      return {}
+    }
     const no = focusedNo
     if (!isCiel || !e.shift || no === null) {
       return next(e)
@@ -476,6 +512,7 @@ export const register: Register = on => {
       return <Text color={SUB}>読み込み中…</Text>
     }
     const opened = await read($, openQuestions)
+    const isHelpOpen = await read($, helpOpen)
     const toggle = (no: number) => update($, openQuestions, list => toggleAlone(list, no))
     const headerColor = s.questionCount > 0 ? ALERT : SUB
     const detailColumns = Math.max(MIN_COLUMNS, e.props.bodyColumns - DETAIL_MARGIN_COLUMNS)
@@ -492,6 +529,15 @@ export const register: Register = on => {
         </Box>
         {s.error !== null && <Text color={ALERT}>{wrapIndented(s.error, lineColumns)}</Text>}
         <Box flexDirection="column" overflowY="scroll">
+          {isHelpOpen && (
+            <Box flexDirection="column" marginBottom={1}>
+              {toHelpRows().map(row => (
+                <Text key={row.text} bold={row.isHeading} color={row.color}>
+                  {wrapIndented(row.text, lineColumns, 2)}
+                </Text>
+              ))}
+            </Box>
+          )}
           {s.groups.map(g => (
             <Box flexDirection="column" key={g.heading}>
               <Text bold color={INK}>
