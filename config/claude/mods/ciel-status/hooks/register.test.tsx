@@ -36,7 +36,11 @@ const PENDING = [
   { no: 1, minion: 'ci', ticket: 'ABC-1', question: 'first question', summary: 'short first', detail: 'first detail' },
 ]
 
+// 状態ファイルの場所を決める環境変数。HOME だけ答えて CIEL_STATE_DIR は未設定にする
+const stubEnv = (on: any) => on('env.get', (_: unknown, e: { name: string }) => ({ value: e.name === 'HOME' ? '/home/test' : undefined }))
+
 const listHooks = (on: any, pending: object[] = PENDING) => {
+  stubEnv(on)
   on('fs.read', (_: unknown, e: { path: string }) => ({
     value: JSON.stringify(e.path.endsWith('ledger.json') ? LEDGER : pending),
   }))
@@ -104,6 +108,7 @@ const keyboardHooks = async (opened: number[], listed = [1, 2]) => {
   const $ = {
     command: { register: async () => ({}) },
     clock: { every: () => ({ cancel: () => {} }), now: async () => NOW },
+    env: { get: async (name: string) => (name === 'HOME' ? '/home/test' : undefined) },
     // ポーリングに snapshot を上書きさせないように、読み込みは終わらせない
     fs: { read: () => new Promise(() => {}) },
     state: {
@@ -419,6 +424,7 @@ test('the pane lists two lines per minion in status order', async ($, on) => {
 })
 
 test('a minion without a request has no second line', async ($, on) => {
+  stubEnv(on)
   on('fs.read', (_, e) => ({
     value: JSON.stringify(e.path.endsWith('ledger.json') ? [{ minion: 'bare', status: '作業中' }] : []),
   }))
@@ -436,6 +442,7 @@ test('a minion without a request has no second line', async ($, on) => {
 })
 
 test('a long status without parentheses is cut to 12 columns', async ($, on) => {
+  stubEnv(on)
   on('fs.read', (_, e) => ({
     value: JSON.stringify(
       e.path.endsWith('ledger.json')
@@ -481,6 +488,7 @@ test('each heading takes its own line and its questions are indented by 2 under 
 
 test('the header is red only while a question waits', async ($, on) => {
   let pending: object[] = []
+  stubEnv(on)
   on('fs.read', (_, e) => ({ value: JSON.stringify(e.path.endsWith('ledger.json') ? LEDGER : pending) }))
   on('command.register', () => ({ value: { command: 'ciel' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -504,6 +512,7 @@ const paneHooks = (
   log: string[],
   { opened = { isPlaced: true }, panes = new Set<string>() }: { opened?: object; panes?: Set<string> } = {},
 ) => {
+  stubEnv(on)
   on('fs.read', () => ({ value: '[]' }))
   on('command.register', (_: unknown, e: { name: string; immediate?: true }) => {
     log.push(`register ${e.name}${e.immediate ? ' immediate' : ''}`)
@@ -525,6 +534,13 @@ const paneHooks = (
     return { value: undefined }
   })
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+}
+
+// session.start が始めた最初の読み込みを microtask で流す。回数は collect の await の数に依存する
+const settle = async () => {
+  for (let i = 0; i < 20; i++) {
+    await Promise.resolve()
+  }
 }
 
 const RUN = {
@@ -549,6 +565,7 @@ test('the pane stays closed until /ciel toggles it', async ($, on) => {
   await $.command.run(RUN)
   await clock.advance(20000)
   expect(log).toEqual(['register ciel immediate', 'open', 'close'])
+  await settle()
 })
 
 test('the pane can be opened again after closing, and a reload keeps it open', async ($, on) => {
@@ -563,6 +580,7 @@ test('the pane can be opened again after closing, and a reload keeps it open', a
   await $.session.start(CIEL)
   await $.command.run(RUN)
   expect(log.filter(l => l !== 'register ciel immediate')).toEqual(['open', 'close', 'open', 'close'])
+  await settle()
 })
 
 // /clear の後は mod の $.state が初期値に戻り、開いたペインだけが残る
@@ -575,6 +593,7 @@ test('/ciel closes a pane the engine still holds although the mod has no state o
   const ran = await $.command.run(RUN)
   expect(ran.text).toBe('ciel のペインを閉じました')
   expect(log).toEqual(['register ciel immediate', 'close'])
+  await settle()
 })
 
 test('a pane that was not placed is closed again', async ($, on) => {
@@ -587,6 +606,7 @@ test('a pane that was not placed is closed again', async ($, on) => {
   await $.command.run(RUN)
   expect(ran.text).toContain('no-surface')
   expect(log.filter(l => l !== 'register ciel immediate')).toEqual(['open', 'close', 'open', 'close'])
+  await settle()
 })
 
 test('outside ciel there is no /ciel', async ($, on) => {
@@ -597,4 +617,62 @@ test('outside ciel there is no /ciel', async ($, on) => {
   const ran = await $.command.run(RUN)
   expect(ran.text).toBe('engine')
   expect(log).toEqual([])
+  await settle()
+})
+
+// mount して POLL_MS 分進め、ポーリングが読んだパスを集める
+const readPaths = async ($: any, on: any, env: Record<string, string | undefined>) => {
+  const paths: string[] = []
+  on('env.get', (_: unknown, e: { name: string }) => ({ value: env[e.name] }))
+  on('fs.read', (_: unknown, e: { path: string }) => {
+    paths.push(e.path)
+
+    return { value: '[]' }
+  })
+  on('command.register', () => ({ value: { command: 'ciel' } }))
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+  const clock = mock.clock(on)
+
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount(PANE)
+  await clock.advance(5000)
+  await ui.unmount()
+
+  return [...new Set(paths)].sort()
+}
+
+test('the state files are read from CIEL_STATE_DIR when it is set', async ($, on) => {
+  const paths = await readPaths($, on, { CIEL_STATE_DIR: '/custom/state', HOME: '/home/someone' })
+
+  expect(paths).toEqual(['/custom/state/ledger.json', '/custom/state/pending.json'])
+})
+
+test('the state files are read under the home directory when CIEL_STATE_DIR is not set', async ($, on) => {
+  const paths = await readPaths($, on, { HOME: '/home/someone' })
+  const dir = '/home/someone/dev/ghq/github.com/miya10kei/ciel/state'
+
+  expect(paths).toEqual([`${dir}/ledger.json`, `${dir}/pending.json`])
+})
+
+test('an empty CIEL_STATE_DIR counts as not set', async ($, on) => {
+  const paths = await readPaths($, on, { CIEL_STATE_DIR: '', HOME: '/home/someone' })
+  const dir = '/home/someone/dev/ghq/github.com/miya10kei/ciel/state'
+
+  expect(paths).toEqual([`${dir}/ledger.json`, `${dir}/pending.json`])
+})
+
+test('the pane says so when neither CIEL_STATE_DIR nor HOME is set', async ($, on) => {
+  on('env.get', () => ({ value: undefined }))
+  on('fs.read', () => ({ value: '[]' }))
+  on('command.register', () => ({ value: { command: 'ciel' } }))
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+  const clock = mock.clock(on)
+
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount(PANE)
+  await clock.advance(5000)
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
+
+  expect(texts.some(t => t.includes('HOME が未設定です'))).toBe(true)
+  await ui.unmount()
 })
