@@ -61,25 +61,108 @@ test('the pane lists one line per question under its repository', async ($, on) 
   await ui.unmount()
 })
 
+const detailRows = async (ui: any): Promise<string[]> =>
+  (await ui.findAll({ type: 'Text' }))
+    .filter((t: any) => t.props.wrap === 'truncate-end' && t.text.startsWith('┃'))
+    .map((t: any) => t.text)
+
+const openDetail = async ($: any, on: any, question: object, bodyColumns = 60) => {
+  listHooks(on, [{ no: 1, minion: 'ci', ...question }])
+  await $.session.start({ cwd: '/x/miya10kei/ciel', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns } })
+  await ui.press({ key: 'q1' })
+
+  return ui
+}
+
 test('pressing a question opens its full text and detail, pressing again closes it', async ($, on) => {
   listHooks(on)
 
   await $.session.start({ cwd: '/x/miya10kei/ciel', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount(PANE)
-  const shown = async () => (await ui.findAll({ type: 'Text' })).map(t => t.text.replaceAll(' ', ' '))
 
   await ui.press({ key: 'q1' })
-  expect(await shown()).toContain('first question')
-  expect(await shown()).toContain('first detail')
+  expect(await detailRows(ui)).toEqual(['┃ 【問い】', '┃   first question', '┃', '┃   first detail'])
 
   await ui.press({ key: 'q2' })
-  expect(await shown()).toContain('second')
-  expect(await shown()).toContain('first detail')
+  expect(await detailRows(ui)).toContain('┃   second')
+  expect(await detailRows(ui)).toContain('┃   first detail')
 
   await ui.press({ key: 'q1' })
-  expect(await shown()).not.toContain('first question')
-  expect(await shown()).not.toContain('first detail')
-  expect(await shown()).toContain('second')
+  expect(await detailRows(ui)).toEqual(['┃ 【問い】', '┃   second'])
+  await ui.unmount()
+})
+
+test('the detail tells headings, bullets and plain lines apart, and numbers several options', async ($, on) => {
+  const detail = [
+    '背景: homelab の作業',
+    '鍵は https://example.com を 12:30 に見る',
+    '- 一つめの事情',
+    '- 二つめの事情',
+    '',
+    '選択肢：',
+    '- 新しく作る: 専用になる',
+    '- 既存の鍵を使う',
+    'おすすめ:',
+    '新しく作る',
+  ].join('\n')
+  const ui = await openDetail($, on, { question: 'どうするか', detail })
+
+  expect(await detailRows(ui)).toEqual([
+    '┃ 【問い】',
+    '┃   どうするか',
+    '┃',
+    '┃ 【背景】',
+    '┃   homelab の作業',
+    '┃   鍵は https://example.com を 12:30 に見る',
+    '┃   ・一つめの事情',
+    '┃   ・二つめの事情',
+    '┃',
+    '┃ 【選択肢】',
+    '┃   1. 新しく作る: 専用になる',
+    '┃   2. 既存の鍵を使う',
+    '┃',
+    '┃ 【おすすめ】',
+    '┃   新しく作る',
+  ])
+  const found = await ui.findAll({ type: 'Text' })
+  const colorOf = (text: string) => found.find((t: any) => t.text === text)?.props.color
+  expect(found.find((t: any) => t.text === '【背景】')?.props.bold).toBe(true)
+  expect(colorOf('┃ 【背景】')).toBe('suggestion')
+  expect(colorOf('┃ 【おすすめ】')).toBe('success')
+  expect(colorOf('┃   新しく作る')).toBe('success')
+  expect(colorOf('1. ')).toBe('warning')
+  expect(colorOf('┃   1. 新しく作る: 専用になる')).toBe('#e6e9f5')
+  expect(colorOf('┃   homelab の作業')).toBe('#e6e9f5')
+  expect(found.find((t: any) => t.text === '┃' && t.props.wrap === undefined)?.props.color).toBe('#ff6b4a')
+  await ui.unmount()
+})
+
+test('a single option keeps the bullet mark', async ($, on) => {
+  const ui = await openDetail($, on, { question: 'q', detail: '選択肢:\n- これだけ' })
+
+  expect(await detailRows(ui)).toContain('┃   ・これだけ')
+  await ui.unmount()
+})
+
+test('a question without detail shows only the question block', async ($, on) => {
+  const ui = await openDetail($, on, { question: 'only this' })
+
+  expect(await detailRows(ui)).toEqual(['┃ 【問い】', '┃   only this'])
+  await ui.unmount()
+})
+
+test('long lines wrap inside the pane with aligned continuation lines', async ($, on) => {
+  const detail = '選択肢:\n- あいうえおかきくけこさし。\n- short words wrap here'
+  const ui = await openDetail($, on, { question: 'q', detail }, 21)
+
+  expect((await detailRows(ui)).slice(4)).toEqual([
+    '┃   1. あいうえお',
+    '┃      かきくけこ',
+    '┃      さし。',
+    '┃   2. short words',
+    '┃      wrap here',
+  ])
   await ui.unmount()
 })
 

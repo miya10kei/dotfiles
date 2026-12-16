@@ -1,7 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { Minion, Question, QuestionGroup, Snapshot } from '../types'
+import type {
+  DetailSection,
+  Minion,
+  Question,
+  QuestionGroup,
+  Snapshot,
+} from '../types'
 
 const PANE = 'ciel-status'
 const STATE_DIR = '/home/miya10kei/dev/ghq/github.com/miya10kei/ciel/state'
@@ -12,6 +18,13 @@ const MINION_NAME_MAX_LENGTH = 32
 const POLL_MS = 5000
 const HEADING_MAX_COLUMNS = 12
 const STATUS_MAX_COLUMNS = 12
+// 「背景: 本文」の見出し。URL や時刻を拾わないように、半角コロンは後ろが空白か行末のときだけ
+const DETAIL_HEADING = /^([^\s:：、。]{1,10})(?:：|:(?=\s|$))\s*(.*)$/u
+const BULLET = /^-\s+/
+const NO_LINE_START = '、。，．）」』】？！'
+// 詳細の左の字下げ 2 桁と、右端の余白 1 桁
+const DETAIL_MARGIN_COLUMNS = 3
+const DETAIL_MIN_COLUMNS = 12
 
 // 端末のテーマに左右されず読めるように、背景と文字の色は両方とも指定する
 const BACKGROUND = '#161b2e'
@@ -27,6 +40,10 @@ const STATUS_STYLES = [
   { status: 'CI待ち', mark: '○', color: '#e5c07b' },
   { status: 'レビュー待ち', mark: '◇', color: '#c39bff' },
 ]
+// 詳細の色分け。テーマの色の名前で指定する
+const DETAIL_HEADING_COLOR = 'suggestion'
+const DETAIL_PICK_COLOR = 'success'
+const DETAIL_NUMBER_COLOR = 'warning'
 const OTHER = { status: 'それ以外', mark: '-', color: SUB }
 
 const snapshot = atom({ plugin: 'ciel-status', key: 'snapshot' } as const, null, {
@@ -90,6 +107,90 @@ const shortStatus = (status: string) => {
   }
 
   return `${chars.join('')}…`
+}
+
+// 見出しの行ごとに区切る
+const toDetailSections = (detail: string) => {
+  const sections: DetailSection[] = []
+  for (const line of detail.split('\n').map(l => l.trim())) {
+    if (line === '') {
+      continue
+    }
+    const isBullet = BULLET.test(line)
+    const heading = isBullet ? null : DETAIL_HEADING.exec(line)
+    if (heading || sections.length === 0) {
+      sections.push({ title: heading?.[1] ?? null, items: [] })
+    }
+    const text = heading ? (heading[2] ?? '') : line.replace(BULLET, '')
+    if (text !== '') {
+      sections.at(-1)?.items.push({ isBullet, text })
+    }
+  }
+
+  return sections
+}
+
+// 縦線を折り返した行にも付けるので、エンジンに任せずここで折り返す
+const wrapLines = (text: string, width: number) => {
+  // 英単語は途中で切らない。1 行に入らないものだけ 1 文字ずつにする
+  const tokens = (text.replaceAll('\t', ' ').match(/[!-~]+|./gu) ?? []).flatMap(t =>
+    columnsOf(t) > width ? [...t] : [t],
+  )
+  const lines: string[] = []
+  let line: string[] = []
+  for (const token of tokens) {
+    if (line.length > 0 && columnsOf(line.join('') + token) > width) {
+      // 句読点や閉じ括弧が行の頭に来ないように、直前の 1 文字も次の行へ送る
+      const carried = NO_LINE_START.includes(token) && line.length > 1 ? line.splice(-1) : []
+      lines.push(line.join('').trimEnd())
+      line = carried
+      if (token === ' ') {
+        continue
+      }
+    }
+    line.push(token)
+  }
+
+  return [...lines, line.join('').trimEnd()]
+}
+
+// 開いた詳細の行。縦線より後ろを、見出し (title) か、字下げ・印・本文に分ける
+const toDetailRows = (q: Question, columns: number) => {
+  // 「┃ 」と本文の字下げで 4 桁
+  const bodyColumns = columns - 4
+  const blank = { title: '', indent: '', marker: '', text: '', color: INK }
+  const heading = (title: string, color: string = DETAIL_HEADING_COLOR) => ({
+    ...blank,
+    title: `【${title}】`,
+    color,
+  })
+  const body = (text: string, marker = '', color = INK) => {
+    const width = columnsOf(marker)
+
+    return wrapLines(text, bodyColumns - width).map((line, i) => ({
+      ...blank,
+      indent: `   ${' '.repeat(i === 0 ? 0 : width)}`,
+      marker: i === 0 ? marker : '',
+      text: line,
+      color,
+    }))
+  }
+  const rows = [heading('問い'), ...q.question.split('\n').flatMap(l => body(l))]
+  for (const { title, items } of toDetailSections(q.detail)) {
+    const isPick = title === 'おすすめ'
+    rows.push(blank)
+    if (title !== null) {
+      rows.push(heading(title, isPick ? DETAIL_PICK_COLOR : DETAIL_HEADING_COLOR))
+    }
+    const isNumbered = title === '選択肢' && items.filter(i => i.isBullet).length > 1
+    let no = 0
+    for (const { isBullet, text } of items) {
+      const marker = isBullet ? (isNumbered ? `${++no}. ` : '・') : ''
+      rows.push(...body(text, marker, isPick ? DETAIL_PICK_COLOR : INK))
+    }
+  }
+
+  return rows
 }
 
 const readJson = async ($: any, name: string): Promise<unknown[]> => {
@@ -237,8 +338,7 @@ export const register: Register = on => {
       Math.max(0, ...s.groups.map(g => columnsOf(g.heading))),
     )
     const headerColor = s.questionCount > 0 ? ALERT : SUB
-    // 日本語の文が半角空白の位置で早く折り返されないようにする
-    const wrappable = (text: string) => text.replaceAll(' ', '\u00a0')
+    const detailColumns = Math.max(DETAIL_MIN_COLUMNS, e.props.bodyColumns - DETAIL_MARGIN_COLUMNS)
 
     return (
       <Box flexDirection="column">
@@ -251,36 +351,52 @@ export const register: Register = on => {
         {s.error !== null && <Text color={ALERT}>{s.error}</Text>}
         <Box flexDirection="column" overflowY="scroll">
           {s.groups.map(g => (
-            <Box gap={1} paddingLeft={1} key={g.heading}>
-              <Box width={headingColumns} flexShrink={0}>
-                <Text bold color={INK} wrap="truncate-end">
-                  {g.heading}
-                </Text>
-              </Box>
-              <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-                {g.questions.map(q => (
-                  <Box flexDirection="column" key={String(q.no)}>
-                    {/* 枠に移ってすぐ Enter で開けるようにする。複数あれば最初の行が選ばれる */}
-                    <Button key={`q${q.no}`} plain autoFocus onPress={() => toggle(q.no)}>
-                      {/* Button 直下の Text は折り返すので、Box に入れて 1 行に切る */}
-                      <Box>
-                        <Text color={INK} wrap="truncate-end">
-                          <Text bold color={ALERT}>
-                            Q{q.no}
-                          </Text>{' '}
-                          {q.summary.replaceAll('\n', ' ')}
+            <Box flexDirection="column" key={g.heading}>
+              {g.questions.map((q, i) => (
+                <Box flexDirection="column" key={String(q.no)}>
+                  <Box gap={1} paddingLeft={1}>
+                    <Box width={headingColumns} flexShrink={0}>
+                      {i === 0 && (
+                        <Text bold color={INK} wrap="truncate-end">
+                          {g.heading}
                         </Text>
-                      </Box>
-                    </Button>
-                    {opened.includes(q.no) && (
-                      <Box flexDirection="column" paddingLeft={2} marginBottom={1}>
-                        <Text color={INK}>{wrappable(q.question)}</Text>
-                        {q.detail !== '' && <Text color={SUB}>{wrappable(q.detail)}</Text>}
-                      </Box>
-                    )}
+                      )}
+                    </Box>
+                    <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+                      {/* 枠に移ってすぐ Enter で開けるようにする。複数あれば最初の行が選ばれる */}
+                      <Button key={`q${q.no}`} plain autoFocus onPress={() => toggle(q.no)}>
+                        {/* Button 直下の Text は折り返すので、Box に入れて 1 行に切る */}
+                        <Box>
+                          <Text color={INK} wrap="truncate-end">
+                            <Text bold color={ALERT}>
+                              Q{q.no}
+                            </Text>{' '}
+                            {q.summary.replaceAll('\n', ' ')}
+                          </Text>
+                        </Box>
+                      </Button>
+                    </Box>
                   </Box>
-                ))}
-              </Box>
+                  {opened.includes(q.no) && (
+                    <Box flexDirection="column" paddingLeft={2} marginBottom={1}>
+                      {toDetailRows(q, detailColumns).map((row, at) => (
+                        <Text key={String(at)} color={row.color} wrap="truncate-end">
+                          <Text color={ALERT}>┃</Text>
+                          {row.title !== '' && ' '}
+                          {row.title !== '' && <Text bold>{row.title}</Text>}
+                          {row.indent}
+                          {row.marker !== '' && (
+                            <Text color={row.marker === '・' ? row.color : DETAIL_NUMBER_COLOR}>
+                              {row.marker}
+                            </Text>
+                          )}
+                          {row.text}
+                        </Text>
+                      ))}
+                    </Box>
+                  )}
+                </Box>
+              ))}
             </Box>
           ))}
           <Box flexDirection="column" marginTop={1}>
