@@ -30,6 +30,9 @@ const MIN_COLUMNS = 12
 // 配下の行の経過時間の幅と、横に並べる列の間隔
 const AGE_COLUMNS = 6
 const GAP_COLUMNS = 2
+// 左の字下げ。折り返す幅からも引く
+const ROW_INDENT_COLUMNS = 2
+const REQUEST_INDENT_COLUMNS = 4
 
 // 端末のテーマに左右されず読めるように、背景と文字の色は両方とも指定する
 const BACKGROUND = '#161b2e'
@@ -163,14 +166,18 @@ const wrapIndented = (text: string, width: number, indent = 0) =>
 const wrapLines = (text: string, width: number) => {
   const lines: string[] = []
   let line: string[] = []
+  let used = 0
   for (const unit of toWrapUnits(text, width)) {
-    if (line.length > 0 && columnsOf(line.join('') + unit) > width) {
+    const columns = columnsOf(unit)
+    if (line.length > 0 && used + columns > width) {
       lines.push(line.join('').trimEnd())
       line = []
+      used = 0
     }
     // 折り返した行は空白で始めない
     if (unit !== ' ' || line.length > 0 || lines.length === 0) {
       line.push(unit)
+      used += columns
     }
   }
 
@@ -351,12 +358,10 @@ const toQuestionGroups = (rows: PendingRow[]): QuestionGroup[] => {
 
 const toGroupHeading = (key: string, members: PendingRow[]) => {
   const ticket = members.find(r => r.ticket)?.ticket
-  if (members[0]?.minion) {
-    return ticket ? `${key}（${ticket}）` : key
-  }
-  const topic = members[0]?.topic
+  const first = members[0]
+  const suffix = first?.minion ? ticket : ticket && first?.topic
 
-  return ticket && topic ? `${key}（${topic}）` : key || '(なし)'
+  return suffix ? `${key}（${suffix}）` : key || '(なし)'
 }
 
 const collect = async ($: any): Promise<Snapshot> => {
@@ -490,7 +495,7 @@ export const register: Register = on => {
               </Text>
               {g.questions.map(q => (
                 <Box flexDirection="column" key={String(q.no)}>
-                  <Box flexDirection="column" paddingLeft={2}>
+                  <Box flexDirection="column" paddingLeft={ROW_INDENT_COLUMNS}>
                     {/* 枠に移ってすぐ Enter で開けるようにする。複数あれば最初の行が選ばれる */}
                     <Button key={`q${q.no}`} plain autoFocus onPress={() => toggle(q.no)}>
                       <Box>
@@ -498,8 +503,8 @@ export const register: Register = on => {
                           <Text bold color={ALERT}>
                             Q{q.no}
                           </Text>{' '}
-                          {/* 字下げ 2 桁の内側で、2 行目以降は「Q番号 」の後ろにそろえる */}
-                          {wrapIndented(q.summary, lineColumns - 2, `Q${q.no} `.length)}
+                          {/* 字下げの内側で、2 行目以降は「Q番号 」の後ろにそろえる */}
+                          {wrapIndented(q.summary, lineColumns - ROW_INDENT_COLUMNS, `Q${q.no} `.length)}
                         </Text>
                       </Box>
                     </Button>
@@ -546,7 +551,7 @@ export const register: Register = on => {
                 </Box>
               )
               // 名前の下に送る右側の幅。経過時間も下に置くときは、その分を空ける
-              const belowColumns = lineColumns - 2 - (isAgeBeside ? 0 : GAP_COLUMNS + AGE_COLUMNS)
+              const belowColumns = lineColumns - ROW_INDENT_COLUMNS - (isAgeBeside ? 0 : GAP_COLUMNS + AGE_COLUMNS)
 
               return (
                 <Box flexDirection="column" key={m.minion}>
@@ -565,7 +570,7 @@ export const register: Register = on => {
                     {isAgeBeside && age}
                   </Box>
                   {!isRightBeside && (right !== '' || !isAgeBeside) && (
-                    <Box gap={GAP_COLUMNS} paddingLeft={2}>
+                    <Box gap={GAP_COLUMNS} paddingLeft={ROW_INDENT_COLUMNS}>
                       <Box flexGrow={1}>
                         <Text color={color}>{wrapIndented(right, belowColumns)}</Text>
                       </Box>
@@ -573,8 +578,8 @@ export const register: Register = on => {
                     </Box>
                   )}
                   {m.request !== '' && (
-                    <Box paddingLeft={4}>
-                      <Text color={SUB}>{wrapIndented(m.request, lineColumns - 4)}</Text>
+                    <Box paddingLeft={REQUEST_INDENT_COLUMNS}>
+                      <Text color={SUB}>{wrapIndented(m.request, lineColumns - REQUEST_INDENT_COLUMNS)}</Text>
                     </Box>
                   )}
                 </Box>
