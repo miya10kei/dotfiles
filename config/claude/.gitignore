@@ -17,5 +17,6 @@ skills/.trash/
 
 !.gitignore
 !CLAUDE.md
+!keybindings.json
 !mcp.json
 !settings.json
