@@ -112,7 +112,7 @@ test('the pane can be opened again after closing, and a reload keeps it open', a
   expect(log.filter(l => l !== 'register ciel')).toEqual(['open', 'close', 'open', 'close'])
 })
 
-test('a pane that was not placed is not remembered as open', async ($, on) => {
+test('a pane that was not placed is closed again', async ($, on) => {
   const log: string[] = []
   paneHooks(on, log, { isPlaced: false, reason: 'no-surface' })
   mock.clock(on)
@@ -121,7 +121,7 @@ test('a pane that was not placed is not remembered as open', async ($, on) => {
   const ran = await $.command.run(RUN)
   await $.command.run(RUN)
   expect(ran.text).toContain('no-surface')
-  expect(log.filter(l => l !== 'register ciel')).toEqual(['open', 'open'])
+  expect(log.filter(l => l !== 'register ciel')).toEqual(['open', 'close', 'open', 'close'])
 })
 
 test('outside ciel there is no /ciel', async ($, on) => {

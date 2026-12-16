@@ -162,6 +162,9 @@ export const register: Register = on => {
     }
     const opened = await $.ui.open({ id: PANE, title: 'ciel', backgroundColor: BACKGROUND })
     if (!opened.isPlaced) {
+      // 配置できなくてもペインは開いたまま残り、後で描かれるので閉じる
+      await $.ui.close({ id: PANE })
+
       return { text: `ciel のペインを開けません: ${opened.reason}` }
     }
     await update($, isOpen, () => true)
