@@ -19,7 +19,7 @@ const NOW = Date.parse('2026-12-16T12:00:00+09:00')
 const before = (minutes: number) => new Date(NOW - minutes * 60000).toISOString()
 
 const LEDGER = [
-  { minion: 'other', status: 'レビュー済み（マージ待ち）', request: 'merge', repo: 'github.com/o/homelab', updated: before(48 * 60) },
+  { minion: 'other', status: 'レビュー済み（マージ待ち）', pr: 'https://github.com/o/homelab/pull/3', request: 'merge', repo: 'github.com/o/homelab', updated: before(48 * 60) },
   { minion: 'ci', status: 'CI待ち', request: 'wait ci', repo: 'github.com/o/homelab', updated: before(24 * 60 - 1) },
   { minion: 'x'.repeat(26), status: '作業中', request: 'long', repo: 'github.com/o/kurino', pr: 'https://github.com/o/kurino/pull/12', updated: before(60) },
   { minion: `${'x'.repeat(25)}-review`, status: '回答待ち', updated: before(59) },
@@ -95,8 +95,27 @@ test('the pane lists one line per minion in status order', async ($, on) => {
     '● long', 'kurino #12', '59分',
     '◆ build', 'dotfiles', '3分',
     '○ wait ci', 'homelab', '23時間',
-    '- merge', 'homelab レビュー済み（マージ待ち）', '2日',
+    '- merge', 'homelab マージ待ち #3', '2日',
   ])
+  await ui.unmount()
+})
+
+test('a long status without parentheses is cut to 12 columns', async ($, on) => {
+  on('fs.read', (_, e) => ({
+    value: JSON.stringify(
+      e.path.endsWith('ledger.json')
+        ? [{ minion: 'long', status: 'とても長い名前の状態です', request: 'r' }]
+        : [],
+    ),
+  }))
+  on('command.register', () => ({ value: { command: 'ciel' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  const clock = mock.clock(on)
+
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount(PANE)
+  await clock.advance(5000)
+  expect((await ui.findAll({ type: 'Text' })).map(t => t.text)).toContain('とても長い…')
   await ui.unmount()
 })
 

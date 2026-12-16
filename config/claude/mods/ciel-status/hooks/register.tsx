@@ -11,6 +11,7 @@ const REVIEW_SUFFIX = '-review'
 const MINION_NAME_MAX_LENGTH = 32
 const POLL_MS = 5000
 const HEADING_MAX_COLUMNS = 12
+const STATUS_MAX_COLUMNS = 12
 
 // 端末のテーマに左右されず読めるように、背景と文字の色は両方とも指定する
 const BACKGROUND = '#161b2e'
@@ -76,6 +77,20 @@ const toAge = (updated: string | undefined, now: number) => {
 // 端末の桁数。ASCII 以外は全角として数える
 const columnsOf = (text: string) =>
   [...text].reduce((sum, c) => sum + (c.charCodeAt(0) < 128 ? 1 : 2), 0)
+
+// 右側が広がると request が読めなくなるので、括弧内があればそれだけにして短く切る
+const shortStatus = (status: string) => {
+  const label = /[（(]([^（）()]+)[）)]/.exec(status)?.[1] ?? status
+  if (columnsOf(label) <= STATUS_MAX_COLUMNS) {
+    return label
+  }
+  const chars = [...label]
+  while (columnsOf(chars.join('')) >= STATUS_MAX_COLUMNS) {
+    chars.pop()
+  }
+
+  return `${chars.join('')}…`
+}
 
 const readJson = async ($: any, name: string): Promise<unknown[]> => {
   const parsed: unknown = JSON.parse(await $.fs.read(`${STATE_DIR}/${name}`))
@@ -275,7 +290,7 @@ export const register: Register = on => {
             {s.minions.map(m => {
               const { mark, color, status } = styleOf(m.status)
               // まとめた状態は印だけでは分からないので、状態名も出す
-              const otherStatus = status === OTHER.status ? m.status : ''
+              const otherStatus = status === OTHER.status ? shortStatus(m.status) : ''
 
               return (
                 <Box gap={2} key={m.minion}>
