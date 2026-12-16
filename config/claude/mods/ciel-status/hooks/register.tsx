@@ -483,12 +483,8 @@ export const register: Register = on => {
       if (!isOpening) {
         return {}
       }
-      // ヘルプは一覧の先頭に出る。選択中の問いがあると ui.scroll では表示が動かないので、選択を先頭の問いへ移す。問いがなければ ui.scroll で動かす
-      const first = (await read($, snapshot))?.groups[0]?.questions[0]?.no
-      const { deny } =
-        first === undefined
-          ? await $.ui.scroll({ in: PANE, to: 'start' })
-          : await $.ui.focus({ requestId: PANE, key: `q${first}` })
+      // ヘルプは一覧の先頭に出る。エンジンは選択の移動先を見える位置にするので、ヘルプの 1 行目へ移す
+      const { deny } = await $.ui.focus({ requestId: PANE, key: 'help' })
       if (deny) {
         await $.ui.log(`ciel: ヘルプを表示する位置へ移れません: ${deny}`, { to: 'debug' })
       }
@@ -537,6 +533,9 @@ export const register: Register = on => {
         <Box flexDirection="column" overflowY="scroll">
           {isHelpOpen && (
             <Box flexDirection="column" marginBottom={1}>
+              <Button key="help" plain onPress={() => update($, helpOpen, () => false)}>
+                <Text color={INK}>{wrapIndented('ヘルプ（Enter で閉じる）', lineColumns - BUTTON_COLUMNS, 2)}</Text>
+              </Button>
               {HELP_ROWS.map(row => (
                 <Text key={row.text} bold={row.isHeading} color={row.color}>
                   {wrapIndented(row.text, lineColumns, 2)}

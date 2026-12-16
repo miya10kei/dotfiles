@@ -111,7 +111,6 @@ const keyboardHooks = async (opened: number[], listed = [1, 2], { focusDeny = ''
   const store: Record<string, unknown> = {
     openQuestions: opened,
   }
-  const scrolls: unknown[] = []
   const focuses: unknown[] = []
   const logs: unknown[][] = []
   const $ = {
@@ -124,11 +123,6 @@ const keyboardHooks = async (opened: number[], listed = [1, 2], { focusDeny = ''
       },
       log: async (...args: unknown[]) => {
         logs.push(args)
-      },
-      scroll: async (args: unknown) => {
-        scrolls.push(args)
-
-        return {}
       },
     },
     command: { register: async () => ({}) },
@@ -153,7 +147,6 @@ const keyboardHooks = async (opened: number[], listed = [1, 2], { focusDeny = ''
   return {
     opened: () => store.openQuestions,
     helpOpen: () => store.helpOpen,
-    scrolls,
     focuses,
     logs,
     select: (element?: string) => hooks.get('ui.focus')($, { element }, async () => ({})),
@@ -891,29 +884,27 @@ test('a long detail heading wraps like the body', async ($, on) => {
   await ui.unmount()
 })
 
-test('? opens the help and moves the selection to the first question, and ? closes it', async () => {
+test('? opens the help and moves the selection to its first row, and ? closes it', async () => {
   const keys = await keyboardHooks([])
   await keys.select('q2')
 
   expect(await keys.press({ key: '?', shift: true })).toBe(false)
   expect(keys.helpOpen()).toBe(true)
-  expect(keys.focuses).toEqual([{ requestId: 'ciel-status', key: 'q1' }])
-  // 移した先の問いを Shift+Enter が開く
-  await keys.press({ shift: true })
-  expect(keys.opened()).toEqual([1])
+  expect(keys.focuses).toEqual([{ requestId: 'ciel-status', key: 'help' }])
+  // ヘルプの行では Shift+Enter で問いを開閉しない
+  expect(await keys.press({ shift: true })).toBe(true)
+  expect(keys.opened()).toEqual([])
 
   expect(await keys.press({ key: '?' })).toBe(false)
   expect(keys.helpOpen()).toBe(false)
   expect(keys.focuses).toHaveLength(1)
-  expect(keys.scrolls).toEqual([])
 })
 
-test('with no question to select, ? scrolls the pane to the help', async () => {
+test('with no question, ? still moves the selection to the help', async () => {
   const keys = await keyboardHooks([], [])
 
   expect(await keys.press({ key: '?' })).toBe(false)
-  expect(keys.focuses).toEqual([])
-  expect(keys.scrolls).toEqual([{ in: 'ciel-status', to: 'start' }])
+  expect(keys.focuses).toEqual([{ requestId: 'ciel-status', key: 'help' }])
 })
 
 test('a refused move of the selection is logged and leaves the selection', async () => {
@@ -922,7 +913,6 @@ test('a refused move of the selection is logged and leaves the selection', async
   await keys.press({ key: '?' })
 
   expect(keys.helpOpen()).toBe(true)
-  expect(keys.scrolls).toEqual([])
   expect(keys.logs).toEqual([['ciel: ヘルプを表示する位置へ移れません: no keys', { to: 'debug' }]])
   await keys.press({ shift: true })
   expect(keys.opened()).toEqual([2])
@@ -958,7 +948,8 @@ test('the help is closed until it is opened', async ($, on) => {
 test('the open help lists the keys under the header', async ($, on) => {
   const ui = await mountHelp($, on)
 
-  expect((await helpTexts(ui)).map((t: any) => t.text).slice(0, 7)).toEqual([
+  expect((await helpTexts(ui)).map((t: any) => t.text).slice(0, 8)).toEqual([
+    'ヘルプ（Enter で閉じる）',
     '【キー】',
     'alt+l  枠へ移る',
     'j / k  下と上へ移る',
@@ -974,7 +965,7 @@ test('the help shows every mark and detail color as the pane draws them', async 
   const ui = await mountHelp($, on)
   const rows = (await helpTexts(ui)).map((t: any) => [t.text, t.props.color])
 
-  expect(rows.slice(7)).toEqual([
+  expect(rows.slice(8)).toEqual([
     ['【配下の印と色】', '#e6e9f5'],
     ['● 回答待ち', '#ff6b4a'],
     ['▸ 作業中', '#6ea8ff'],
@@ -1003,5 +994,26 @@ test('the help wraps, not cuts, in a 30 column pane', async ($, on) => {
     expect(widthOf(line)).toBeLessThanOrEqual(29)
   }
   expect(found.map((t: any) => t.text)).toContain('Enter  その問いだけ開く。開\n  いていれば閉じる')
+  await ui.unmount()
+})
+
+test('pressing the first row of the help closes it', async ($, on) => {
+  let isOpen = true
+  listHooks(on)
+  on('state.get', (_, e, next) => (e.key === 'helpOpen' ? { value: { value: isOpen, version: 0 } } : next(e)))
+  on('state.set', (_, e, next) => {
+    if (e.key !== 'helpOpen') {
+      return next(e)
+    }
+    isOpen = e.value as boolean
+
+    return { value: { isSet: true, version: 0 } }
+  })
+  await $.session.start(CIEL)
+  const ui = await $.ui.mount(PANE)
+
+  expect((await ui.findAll({ type: 'Button' }))[0]?.text).toBe('ヘルプ（Enter で閉じる）')
+  await ui.press({ key: 'help' })
+  expect(isOpen).toBe(false)
   await ui.unmount()
 })
