@@ -485,28 +485,39 @@ test('each heading takes its own line and its questions are indented by 2 under 
   await ui.unmount()
 })
 
-for (const [name, questions, headings] of [
-  ['a minion without a ticket', [{ minion: 'm', topic: 't' }], ['m']],
-  ['a ticket on a later question of the minion', [{ minion: 'm' }, { minion: 'm', ticket: 'A-1' }], ['m（A-1）']],
-  ['a ticket with a topic', [{ ticket: 'A-1', topic: 't' }], ['A-1（t）']],
-  ['a ticket alone', [{ ticket: 'A-1' }], ['A-1']],
-  ['a topic alone', [{ topic: 't' }], ['t']],
-  ['nothing to group by', [{}], ['(なし)']],
+// 期待値は、見出しとその下の Q 行を上から順に並べる
+for (const [name, questions, rows] of [
+  ['a minion without a ticket', [{ minion: 'm', topic: 't' }], ['m', 'Q1 q']],
   [
-    'minions of the same repository',
+    'a ticket on a later question of the minion',
+    [{ minion: 'm' }, { minion: 'm', ticket: 'A-1' }],
+    ['m（A-1）', 'Q1 q', 'Q2 q'],
+  ],
+  ['a ticket with a topic', [{ ticket: 'A-1', topic: 't' }], ['A-1（t）', 'Q1 q']],
+  [
+    'a ticket shared by two topics',
+    [{ ticket: 'A-1', topic: 't1' }, { ticket: 'A-1', topic: 't2' }],
+    ['A-1（t1）', 'Q1 q', 'Q2 q'],
+  ],
+  ['a topic only on a later question', [{ ticket: 'A-1' }, { ticket: 'A-1', topic: 't' }], ['A-1', 'Q1 q', 'Q2 q']],
+  ['a ticket alone', [{ ticket: 'A-1' }], ['A-1', 'Q1 q']],
+  ['a topic alone', [{ topic: 't' }], ['t', 'Q1 q']],
+  ['nothing to group by', [{}], ['(なし)', 'Q1 q']],
+  [
+    'questions of one minion with and without a topic',
     [{ minion: 'ci', topic: 't' }, { minion: 'other' }, { minion: 'ci' }],
-    ['ci', 'other'],
+    ['ci', 'Q1 q', 'Q3 q', 'other', 'Q2 q'],
   ],
 ] as const) {
   test(`the group heading: ${name}`, async ($, on) => {
     listHooks(on, questions.map((q, i) => ({ ...q, no: i + 1, question: 'q' })))
     await $.session.start(CIEL)
     const ui = await $.ui.mount(PANE)
-    const found = await ui.findAll({ type: 'Text' })
+    const texts = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text)
+    // ヘッダーの次から「配下」の前まで。"Q1" だけの入れ子の Text は除く
+    const listed = texts.slice(2, texts.indexOf('配下 4')).filter((t: string) => !/^Q\d+$/.test(t))
 
-    const bold: string[] = found.filter((t: any) => t.props.bold).map((t: any) => t.text)
-
-    expect(bold.filter(t => !/^(Q|お返事|配下)/.test(t))).toEqual([...headings])
+    expect(listed).toEqual([...rows])
     await ui.unmount()
   })
 }
@@ -775,6 +786,10 @@ test('continuation lines align with the indent of their row, and the age stays a
   )
   expect(texts).toContain('- a-very-long-minion-name-32-\n  chars')
   expect(texts).toContain('a-rather-long-repos\nitory-name とても長\nい名前の状態です\n#123')
+  const below = (await ui.findAll({ type: 'Box' })).find(
+    (b: any) => b.props.paddingLeft === 2 && b.text.startsWith('a-rather'),
+  )
+  expect(below?.text).toContain('0分')
   await ui.unmount()
 })
 
@@ -788,7 +803,7 @@ test('the right side moves under the name when it does not fit beside it', async
   await ui.unmount()
 })
 
-test('the error row above the prompt wraps', async ($, on) => {
+test('the error row above the prompt is not truncated', async ($, on) => {
   on('env.get', () => ({ value: undefined }))
   on('command.register', () => ({ value: { command: 'ciel' } }))
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
