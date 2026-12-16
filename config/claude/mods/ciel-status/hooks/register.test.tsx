@@ -898,7 +898,8 @@ test('? opens the help and moves the selection to its first row, and ? closes it
 
   expect(await keys.press({ key: '?' })).toBe(false)
   expect(keys.helpOpen()).toBe(false)
-  expect(keys.focuses.at(-1)).toEqual({ requestId: 'ciel-status', key: 'q1' })
+  // 行が消えると印は同じ順番に残るので、先頭の help の行へ移してから消す
+  expect(keys.focuses.at(-1)).toEqual({ requestId: 'ciel-status', key: 'help' })
   // 閉じた直後の Shift+Enter は先頭の問いを開く
   expect(await keys.press({ shift: true })).toBe(false)
   expect(keys.opened()).toEqual([1])
@@ -928,7 +929,8 @@ test('Enter on the first row of the help closes it in the key hook, then Shift+E
 
   expect(await keys.press()).toBe(false)
   expect(keys.helpOpen()).toBe(false)
-  expect(keys.focuses.at(-1)).toEqual({ requestId: 'ciel-status', key: 'q1' })
+  // 行が消えると印は同じ順番に残るので、先頭の help の行へ移してから消す
+  expect(keys.focuses.at(-1)).toEqual({ requestId: 'ciel-status', key: 'help' })
   expect(await keys.press({ shift: true })).toBe(false)
   expect(keys.opened()).toEqual([2, 1])
 })
@@ -1012,30 +1014,34 @@ test('the help wraps, not cuts, in a 30 column pane', async ($, on) => {
   await ui.unmount()
 })
 
-test('pressing the first row of the help closes it', async ($, on) => {
-  let isOpen = true
+// onPress で閉じると、押した行が消えて枠がキーを受け取らなくなる
+test('clicking the first row of the help leaves it open', async ($, on) => {
   listHooks(on)
-  on('state.get', (_, e, next) => (e.key === 'helpOpen' ? { value: { value: isOpen, version: 0 } } : next(e)))
+  on('state.get', (_, e, next) => (e.key === 'helpOpen' ? { value: { value: true, version: 0 } } : next(e)))
+  const written: string[] = []
   on('state.set', (_, e, next) => {
-    if (e.key !== 'helpOpen') {
-      return next(e)
+    if (e.key === 'helpOpen') {
+      written.push(e.key)
     }
-    isOpen = e.value as boolean
 
-    return { value: { isSet: true, version: 0 } }
-  })
-  const focused: (string | undefined)[] = []
-  on('ui.focus', { plugin: '*' }, (_, e) => {
-    focused.push(e.element)
-
-    return { value: {} } as any
+    return next(e)
   })
   await $.session.start(CIEL)
   const ui = await $.ui.mount(PANE)
 
   expect((await ui.findAll({ type: 'Button' }))[0]?.text).toBe('ヘルプ（Enter で閉じる）')
   await ui.press({ key: 'help' })
-  expect(isOpen).toBe(false)
-  expect(focused).toEqual(['q1'])
+  expect(written).toEqual([])
   await ui.unmount()
+})
+
+test('closing the help from a lower row leaves Shift+Enter on the first question', async () => {
+  const keys = await keyboardHooks([])
+  await keys.press({ key: '?' })
+  await keys.select('q2')
+  await keys.press({ key: '?' })
+  await keys.press({ shift: true })
+
+  expect(keys.focuses.at(-1)).toEqual({ requestId: 'ciel-status', key: 'help' })
+  expect(keys.opened()).toEqual([1])
 })

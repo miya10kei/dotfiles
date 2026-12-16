@@ -106,6 +106,8 @@ const moveSelection = async ($: any, key: string) => {
   if (deny) {
     await $.ui.log(`ciel: 選択を移せません: ${deny}`, { to: 'debug' })
   }
+
+  return !deny
 }
 
 const prNumber = (url: string | null | undefined) => {
@@ -398,13 +400,14 @@ const toGroupHeading = (key: string, members: PendingRow[]) => {
   return suffix ? `${key}（${suffix}）` : key || '(なし)'
 }
 
-// 選んでいる行が消えると Shift+Enter がプロンプトへ届くので、先に先頭の問いへ移してから閉じる
-const closeHelp = async ($: any) => {
+// 行が消えると選択の印は同じ順番の行に残るので、先頭の help の行へ移してから消し、印を先頭の問いに付ける。
+// 印が付く問いには ui.focus が起きないので、呼び出し側が Shift+Enter の相手にする番号を返す。移せなければ undefined
+const closeHelp = async ($: any): Promise<number | null | undefined> => {
   const first = (await read($, snapshot))?.groups[0]?.questions[0]?.no
-  if (first !== undefined) {
-    await moveSelection($, `q${first}`)
-  }
+  const isMoved = await moveSelection($, 'help')
   await update($, helpOpen, () => false)
+
+  return isMoved ? (first ?? null) : undefined
 }
 
 const collect = async ($: any): Promise<Snapshot> => {
@@ -436,6 +439,7 @@ export const register: Register = on => {
   // ペインで選ばれている問いの番号。Shift+Enter の相手を決める
   let focusedNo: number | null = null
   let isHelpRowFocused = false
+
 
   on('session.start', async ($, e, next) => {
     cancelPoll?.()
@@ -498,7 +502,11 @@ export const register: Register = on => {
     }
     if (e.key === '?') {
       if (await read($, helpOpen)) {
-        await closeHelp($)
+        const no = await closeHelp($)
+        if (no !== undefined) {
+          focusedNo = no
+          isHelpRowFocused = false
+        }
       } else {
         await update($, helpOpen, () => true)
         // ヘルプは一覧の先頭に出る。エンジンは選択の移動先を見える位置にするので、ヘルプの 1 行目へ移す
@@ -510,7 +518,11 @@ export const register: Register = on => {
     // help の行は、エンジンに渡すと枠がキーを受け取らなくなる。Enter は ? と同じくここで閉じ、Shift+Enter は何もしない
     if (isHelpRowFocused && (await read($, helpOpen))) {
       if (!e.shift) {
-        await closeHelp($)
+        const no = await closeHelp($)
+        if (no !== undefined) {
+          focusedNo = no
+          isHelpRowFocused = false
+        }
       }
 
       return {}
@@ -557,7 +569,7 @@ export const register: Register = on => {
         <Box flexDirection="column" overflowY="scroll">
           {isHelpOpen && (
             <Box flexDirection="column" marginBottom={1}>
-              <Button key="help" plain onPress={() => closeHelp($)}>
+              <Button key="help" plain onPress={() => {}}>
                 <Text color={INK}>{wrapIndented('ヘルプ（Enter で閉じる）', lineColumns - BUTTON_COLUMNS, 2)}</Text>
               </Button>
               {HELP_ROWS.map(row => (
