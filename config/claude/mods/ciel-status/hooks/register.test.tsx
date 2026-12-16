@@ -116,10 +116,11 @@ const keyboardHooks = async (opened: number[], listed = [1, 2], { focusDeny = ''
   const logs: unknown[][] = []
   const $ = {
     ui: {
-      focus: async (args: unknown) => {
+      // エンジンと同じく、選択の移動は ui.focus のフックを通る
+      focus: async (args: { key: string }) => {
         focuses.push(args)
 
-        return focusDeny ? { deny: focusDeny } : {}
+        return hooks.get('ui.focus')($, { element: args.key }, async () => (focusDeny ? { deny: focusDeny } : {}))
       },
       log: async (...args: unknown[]) => {
         logs.push(args)
@@ -159,11 +160,12 @@ const keyboardHooks = async (opened: number[], listed = [1, 2], { focusDeny = ''
     // 戻り値は、キーを端末の処理に通したかどうか
     press: async (event: { shift?: true; key?: string } = {}) => {
       let isPassed = false
-      // エンジンと同じく、登録したキーでなければフックに渡さない
-      if (![matchers.get('ui.key').key].flat().includes(event.key ?? 'return')) {
+      // matcher の key にないキーはフックに届かないので、ここでも渡さない
+      const pressed = { key: 'return', ...event }
+      if (![matchers.get('ui.key').key].flat().includes(pressed.key)) {
         return true
       }
-      await hooks.get('ui.key')($, { key: 'return', ...event }, async () => {
+      await hooks.get('ui.key')($, pressed, async () => {
         isPassed = true
 
         return {}
@@ -908,8 +910,8 @@ test('? opens the help and moves the selection to the first question, and ? clos
 
 test('with no question to select, ? scrolls the pane to the help', async () => {
   const keys = await keyboardHooks([], [])
-  await keys.press({ key: '?' })
 
+  expect(await keys.press({ key: '?' })).toBe(false)
   expect(keys.focuses).toEqual([])
   expect(keys.scrolls).toEqual([{ in: 'ciel-status', to: 'start' }])
 })
@@ -919,6 +921,8 @@ test('a refused move of the selection is logged and leaves the selection', async
   await keys.select('q2')
   await keys.press({ key: '?' })
 
+  expect(keys.helpOpen()).toBe(true)
+  expect(keys.scrolls).toEqual([])
   expect(keys.logs).toEqual([['ciel: ヘルプを表示する位置へ移れません: no keys', { to: 'debug' }]])
   await keys.press({ shift: true })
   expect(keys.opened()).toEqual([2])
