@@ -123,6 +123,9 @@
       "WebFetch",
       "WebSearch",
       "mcp__aws-knowledge__*",
+      "mcp__obsidian-private__dataview",
+      "mcp__obsidian-private__graph",
+      "mcp__obsidian-private__view",
       "mcp__plugin_context7_context7__*"
     ],
     "deny": [
