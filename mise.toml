@@ -239,8 +239,9 @@ case "$usage_action" in
     # --no-sandbox はコンテナ自体が隔離の境界のため。公式イメージのChromiumのパスはアーキごとに違うため glob で解決する
     command="/ms-playwright/chromium-*/chrome-linux*/chrome --headless --no-sandbox --remote-debugging-port=$port --user-data-dir=/tmp/profile about:blank & playwright-core run-server --host 127.0.0.1 --port $server_port & wait -n; exit 1"
     # 初回のビルド（ベースイメージの取得を含む）は時間がかかるため、ロックを取る前に済ませる。動いていれば作り直さないので、ビルドもしない
-    is_running || docker image inspect "$image" > /dev/null 2>&1 ||
+    if ! is_running && ! docker image inspect "$image" > /dev/null 2>&1; then
       docker build --build-arg "BASE_IMAGE=$base_image" --build-arg "PLAYWRIGHT_VERSION=$version" --tag "$image" - < "$dockerfile"
+    fi
     acquire_lock
     state=$(container_state)
     # 削除中のコンテナは、消えるのを待ってから判定し直す
