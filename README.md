@@ -45,7 +45,7 @@ adb exec-out screencap -p > screen.png
 
 ## Playwrightのブラウザ
 
-ブラウザは開発コンテナに入れず、Playwright公式イメージのコンテナ `playwright` を1つだけ起動し、CDPで接続する。次のタスクは開発コンテナの中で実行する（排他に `flock` を使う）。
+ブラウザは開発コンテナに入れず、Playwright公式イメージから作るコンテナ `playwright` を1つだけ起動する。中でChromium（MCPとplaywright-cliがCDPで接続する）と `playwright run-server`（Playwrightのテストが接続する）の両方が動き、どちらかが終了するとコンテナごと消える。次のタスクは開発コンテナの中で実行する（排他に `flock` を使う）。
 
 ```bash
 mise -C ~/.dotfiles run playwright-browser start   # 動いていれば何もしない
@@ -53,14 +53,27 @@ mise -C ~/.dotfiles run playwright-browser status
 mise -C ~/.dotfiles run playwright-browser stop    # コンテナごと消える
 ```
 
-- コンテナは `--network container:dev-env` で開発コンテナのネットワークに入る。dev-envは `--net=host` のため、実質ホストのネットワークを共有する。認証のないCDPが、ホストの `127.0.0.1:9222` で待ち受ける。同じホストの他のプロセスは、このCDPに接続してブラウザを操作できる。`--no-sandbox` のChromiumからは、ホストの loopback のサービスにも届く
-- イメージの版は `PLAYWRIGHT_IMAGE`、開発コンテナの名前（既定は `dev-env`）は `PLAYWRIGHT_DEV_CONTAINER`、CDPのポート（既定は `9222`）は `PLAYWRIGHT_CDP_PORT` で変える
-- ポートを変えるときは、Dockerfileの `PLAYWRIGHT_CDP_PORT` を書き換える（`PLAYWRIGHT_MCP_CDP_ENDPOINT` と、タスクが使うポートはこの値から決まる）。あわせて `config/playwright/cli.config.json` の `cdpEndpoint`（JSONのため値を直書きしている）も直す。環境変数がないときにタスクが使う既定値は `mise.toml` の `port=` にある。環境変数が設定されていればそちらが優先され、このファイルは環境変数がないときだけ使われる
-- イメージの版を上げるときは、`mise.toml` の `playwright-browser` の `image` の既定値を書き換え、`stop` してから `start` する。動いているコンテナは版が変わっても作り直されない（版が違うと警告が出る）
+- コンテナは `--network container:dev-env` で開発コンテナのネットワークに入る。dev-envは `--net=host` のため、実質ホストのネットワークを共有する。認証のないCDPが `127.0.0.1:9222`、run-serverが `127.0.0.1:9223` で待ち受ける。同じホストの他のプロセスは、どちらにも接続してブラウザを操作できる（run-serverは `--unsafe` を付けないため、接続側はブラウザの起動引数や実行ファイルを指定できない）。`--no-sandbox` のChromiumからは、ホストの loopback のサービスにも届く
+- イメージの版は `PLAYWRIGHT_IMAGE`、開発コンテナの名前（既定は `dev-env`）は `PLAYWRIGHT_DEV_CONTAINER`、CDPのポート（既定は `9222`）は `PLAYWRIGHT_CDP_PORT`、run-serverのポート（既定は `9223`）は `PLAYWRIGHT_SERVER_PORT` で変える
+- CDPのポートを変えるときは、Dockerfileの `PLAYWRIGHT_CDP_PORT` を書き換える（`PLAYWRIGHT_MCP_CDP_ENDPOINT` と、タスクが使うポートはこの値から決まる）。あわせて `config/playwright/cli.config.json` の `cdpEndpoint`（JSONのため値を直書きしている）も直す。環境変数がないときにタスクが使う既定値は `mise.toml` の `port=` にある。環境変数が設定されていればそちらが優先され、このファイルは環境変数がないときだけ使われる
+- 初回の `start` は、公式イメージに同じ版の `playwright-core` を足したイメージ（`config/playwright/Dockerfile`）をビルドする。2回目以降はビルドもダウンロードもしない
+- イメージの版を上げるときは、`mise.toml` の `playwright-browser` の `base_image` の既定値を書き換え、`stop` してから `start` する（run-serverの版はタグから決まる）。動いているコンテナは版が変わっても作り直されない（版が違うと警告が出る）。公開から7日未満の版はビルドが失敗する。使わなくなった `dotfiles-playwright:*` のイメージは `docker image rm` で消す
 - 接続先は、MCPとplaywright-cliの両方が読む環境変数（Dockerfileの `PLAYWRIGHT_MCP_CDP_ENDPOINT`・`PLAYWRIGHT_MCP_ISOLATED`）と、`~/.playwright/cli.config.json`（`config/playwright/` から配置）で決める。`isolated` により、セッションごとにタブとCookieが分かれる
 - コンテナが動いていないときは、手元でブラウザを起動せず `ECONNREFUSED` で失敗する
 - Dockerfileの `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` は開発コンテナ全体に効く。他のプロジェクトでPlaywrightのテストを手元のブラウザで走らせると、ブラウザがなく失敗する。その場合は、実行時に `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD= npx playwright install chromium` でブラウザを入れる
 - skillは `playwright-cli install --skills` の出力（`config/claude/skills/playwright-cli/`）に、この環境の前提を足したもの。playwright-cliの版を上げたら、同じコマンドで出し直して差分を取り込む
+
+### Playwrightのテストをコンテナのブラウザで動かす
+
+環境変数 `PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:9223/` を付けると、テストランナーはコンテナのブラウザを使う。テストが起動するサーバーには `localhost` のまま届く。`chromium.launch()` を直接呼ぶコードは、この環境変数を使わず手元でブラウザを起動する。
+
+- テスト側のPlaywrightは、コンテナと同じ 1.65 系でなければならない。メジャーかマイナーが違うと `428 Precondition Required`（`Playwright version mismatch`）で接続に失敗する。このため開発コンテナ全体には設定せず、版が合うリポジトリにだけ設定する
+- 設定するリポジトリには、追跡しない `mise.local.toml` をルートに置く。miseは親ディレクトリの設定も読むため、`.claude/worktrees/` の下のworktreeにも効く。`mise run` と、miseを有効にしたシェルに反映される
+
+    ```toml
+    [env]
+    PW_TEST_CONNECT_WS_ENDPOINT = "ws://127.0.0.1:9223/"
+    ```
 
 ## macOSホストの初期設定
 

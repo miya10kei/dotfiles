@@ -10,7 +10,7 @@ allowed-tools: Bash(playwright-cli:*) Bash(npx playwright:*) Bash(npx --no-insta
 
 ## この環境の前提（dotfiles）
 
-ブラウザは開発コンテナに入っていない。Playwright公式イメージのコンテナ `playwright` が、開発コンテナとネットワークを共有し、CDPを `localhost` の `PLAYWRIGHT_CDP_PORT`（既定 9222）で待ち受ける。`~/.playwright/cli.config.json` が接続先（`browser.cdpEndpoint`）と分離（`browser.isolated`）を指定するため、`playwright-cli open` や `-s=<name>` はそのまま使え、セッションごとにCookie・タブが分かれる。
+ブラウザは開発コンテナに入っていない。Playwright公式イメージのコンテナ `playwright` が、開発コンテナとネットワークを共有し、CDPを `localhost` の `PLAYWRIGHT_CDP_PORT`（既定 9222）で待ち受ける（同じコンテナで、Playwrightのテストが接続する `playwright run-server` も動く）。`~/.playwright/cli.config.json` が接続先（`browser.cdpEndpoint`）と分離（`browser.isolated`）を指定するため、`playwright-cli open` や `-s=<name>` はそのまま使え、セッションごとにCookie・タブが分かれる。
 
 使う前にコンテナを起動する（動いていれば何もしない）。
 
