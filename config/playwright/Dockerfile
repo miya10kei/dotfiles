@@ -1,5 +1,4 @@
 # playwright-browser タスクが使うイメージ。公式イメージにはブラウザだけが入っているため、run-server を持つ playwright-core を足す
-# 版はタスクがベースイメージのタグから決めて渡す
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
 ARG PLAYWRIGHT_VERSION
