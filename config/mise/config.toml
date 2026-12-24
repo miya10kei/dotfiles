@@ -20,6 +20,7 @@ python      = "3.13"
 rust        = { version = "latest", profile = "minimal", components = "rustfmt,clippy" }
 terraform   = "latest"
 tree-sitter = "latest"
+ffmpeg      = "latest"
 
 # aqua packages
 "aqua:ajeetdsouza/zoxide"     = "latest"

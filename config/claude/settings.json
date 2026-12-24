@@ -163,9 +163,7 @@
       "Bash(git push origin --force-with-lease)",
       "Bash(git push origin -f)",
       "Bash(terraform apply *)",
-      "Bash(terraform apply)",
-      "Bash(pass)",
-      "Bash(pass *)"
+      "Bash(terraform apply)"
     ],
     "ask": [
       "Bash(gh api * --field *)",
