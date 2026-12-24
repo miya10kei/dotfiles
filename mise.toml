@@ -201,15 +201,6 @@ cdp_url="http://localhost:$port/json/version"
 server_url="http://127.0.0.1:$server_port/json"
 server_ws_url="ws://127.0.0.1:$server_port/"
 
-# run-server の版はブラウザの版（ベースイメージのタグ）と揃える
-base_tag="${base_image##*:}"
-version=$(printf '%s\n' "$base_tag" | sed -n 's/^v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')
-[ -n "$version" ] || { echo "ERROR: cannot read the Playwright version from the image tag: $base_image" >&2; exit 1; }
-# Dockerfileを変えたら作り直されるように、内容のチェックサムをタグに含める
-image="dotfiles-playwright:$base_tag-$(cksum < "$dockerfile" | cut -d' ' -f1)"
-# どちらかのプロセスが終わったらコンテナごと終わらせ、片方だけで動き続けないようにする
-# --no-sandbox はコンテナ自体が隔離の境界のため。公式イメージのChromiumのパスはアーキごとに違うため glob で解決する
-command="/ms-playwright/chromium-*/chrome-linux*/chrome --headless --no-sandbox --remote-debugging-port=$port --user-data-dir=/tmp/profile about:blank & playwright-core run-server --host 127.0.0.1 --port $server_port & wait -n; exit 1"
 # TMPDIRは呼び出し元ごとに違うため、排他できるよう場所を固定する（このタスクは開発コンテナの中で動く前提）
 lock=/tmp/playwright-browser.lock
 
@@ -224,23 +215,31 @@ fi
 # docker に繋がらないときに「コンテナがない」と誤判定しないよう、先に確かめる
 docker info > /dev/null 2>&1 || { echo "ERROR: cannot connect to the docker daemon" >&2; exit 1; }
 
-exists() { [ -n "$(docker ps --all --quiet --filter "name=^$name\$")" ]; }
-is_running() { [ -n "$(docker ps --quiet --filter "name=^$name\$" --filter status=running)" ]; }
-is_cdp_ready() { curl -fsS --max-time 2 "$cdp_url" > /dev/null 2>&1; }
-is_server_ready() { curl -fsS --max-time 2 "$server_url" > /dev/null 2>&1; }
-container_state() { docker inspect --type container --format '{{ "{{" }}.State.Status{{ "}}" }}' "$name" 2> /dev/null || true; }
-
 # startとstopを直列にする。ロックはプロセスが終わるとカーネルが解放するため、残骸は残らない
 acquire_lock() {
   command -v flock > /dev/null 2>&1 || { echo "ERROR: flock is required (util-linux)" >&2; exit 1; }
   exec 9> "$lock"
   flock --wait 600 9 || { echo "ERROR: timed out waiting for the lock: $lock" >&2; exit 1; }
 }
+container_state() { docker inspect --type container --format '{{ "{{" }}.State.Status{{ "}}" }}' "$name" 2> /dev/null || true; }
+exists() { [ -n "$(docker ps --all --quiet --filter "name=^$name\$")" ]; }
+is_cdp_ready() { curl -fsS --max-time 2 "$cdp_url" > /dev/null 2>&1; }
+is_running() { [ -n "$(docker ps --quiet --filter "name=^$name\$" --filter status=running)" ]; }
+is_server_ready() { curl -fsS --max-time 2 "$server_url" > /dev/null 2>&1; }
 
 case "$usage_action" in
   start)
-    # 初回のビルド（ベースイメージの取得を含む）は時間がかかるため、ロックを取る前に済ませる
-    docker image inspect "$image" > /dev/null 2>&1 ||
+    # run-server の版はブラウザの版（ベースイメージのタグ）と揃える
+    base_tag="${base_image##*:}"
+    version=$(printf '%s\n' "$base_tag" | sed -n 's/^v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')
+    [ -n "$version" ] || { echo "ERROR: cannot read the Playwright version from the image tag: $base_image" >&2; exit 1; }
+    # Dockerfileを変えたら作り直されるように、内容のチェックサムをタグに含める
+    image="dotfiles-playwright:$base_tag-$(cksum < "$dockerfile" | cut -d' ' -f1)"
+    # どちらかのプロセスが終わったらコンテナごと終わらせ、片方だけで動き続けないようにする
+    # --no-sandbox はコンテナ自体が隔離の境界のため。公式イメージのChromiumのパスはアーキごとに違うため glob で解決する
+    command="/ms-playwright/chromium-*/chrome-linux*/chrome --headless --no-sandbox --remote-debugging-port=$port --user-data-dir=/tmp/profile about:blank & playwright-core run-server --host 127.0.0.1 --port $server_port & wait -n; exit 1"
+    # 初回のビルド（ベースイメージの取得を含む）は時間がかかるため、ロックを取る前に済ませる。動いていれば作り直さないので、ビルドもしない
+    is_running || docker image inspect "$image" > /dev/null 2>&1 ||
       docker build --build-arg "BASE_IMAGE=$base_image" --build-arg "PLAYWRIGHT_VERSION=$version" --tag "$image" - < "$dockerfile"
     acquire_lock
     state=$(container_state)
@@ -279,7 +278,7 @@ case "$usage_action" in
     done
     is_cdp_ready || echo "ERROR: CDP is not answering on $cdp_url" >&2
     is_server_ready || echo "ERROR: run-server is not answering on $server_url" >&2
-    echo "ERROR: $name is not ready. Run: mise -C ~/.dotfiles run playwright-browser stop" >&2
+    echo "ERROR: $name is not ready. Check the logs first (stop deletes them): docker logs $name. Then run: mise -C ~/.dotfiles run playwright-browser stop" >&2
     exit 1
     ;;
   stop)
