@@ -185,16 +185,22 @@ fi
 """
 
 [tasks.playwright-browser]
-description = "Playwright用のブラウザコンテナ（公式イメージのChromium）を1つだけ起動・停止・確認する。開発コンテナとネットワークを共有し、CDPを localhost の PLAYWRIGHT_CDP_PORT（既定 9222）で待ち受ける。開発コンテナの中で実行する（flock が要る）"
+description = "Playwright用のブラウザコンテナ（公式イメージのChromium）を1つだけ起動・停止・確認する。開発コンテナとネットワークを共有し、CDPを localhost の PLAYWRIGHT_CDP_PORT（既定 9222）、playwright run-server を PLAYWRIGHT_SERVER_PORT（既定 9223）で待ち受ける。開発コンテナの中で実行する（flock が要る）"
 usage = 'arg "<action>" help="start | stop | status" { choices "start" "stop" "status" }'
 run = '''
 set -eu
 name=playwright
-image="${PLAYWRIGHT_IMAGE:-mcr.microsoft.com/playwright:v1.65.2-noble}"
+base_image="${PLAYWRIGHT_IMAGE:-mcr.microsoft.com/playwright:v1.65.2-noble}"
+dockerfile=config/playwright/Dockerfile
 dev_container="${PLAYWRIGHT_DEV_CONTAINER:-dev-env}"
 # Dockerfileの PLAYWRIGHT_CDP_PORT（PLAYWRIGHT_MCP_CDP_ENDPOINT もこの値から作る）と同じ値を使う
 port="${PLAYWRIGHT_CDP_PORT:-9222}"
+server_port="${PLAYWRIGHT_SERVER_PORT:-9223}"
 cdp_url="http://localhost:$port/json/version"
+# Node は localhost を ::1 に解決することがあるため、run-server は 127.0.0.1 で指定する
+server_url="http://127.0.0.1:$server_port/json"
+server_ws_url="ws://127.0.0.1:$server_port/"
+
 # TMPDIRは呼び出し元ごとに違うため、排他できるよう場所を固定する（このタスクは開発コンテナの中で動く前提）
 lock=/tmp/playwright-browser.lock
 
@@ -209,22 +215,33 @@ fi
 # docker に繋がらないときに「コンテナがない」と誤判定しないよう、先に確かめる
 docker info > /dev/null 2>&1 || { echo "ERROR: cannot connect to the docker daemon" >&2; exit 1; }
 
-exists() { [ -n "$(docker ps --all --quiet --filter "name=^$name\$")" ]; }
-is_running() { [ -n "$(docker ps --quiet --filter "name=^$name\$" --filter status=running)" ]; }
-is_ready() { curl -fsS --max-time 2 "$cdp_url" > /dev/null 2>&1; }
-container_state() { docker inspect --type container --format '{{ "{{" }}.State.Status{{ "}}" }}' "$name" 2> /dev/null || true; }
-
 # startとstopを直列にする。ロックはプロセスが終わるとカーネルが解放するため、残骸は残らない
 acquire_lock() {
   command -v flock > /dev/null 2>&1 || { echo "ERROR: flock is required (util-linux)" >&2; exit 1; }
   exec 9> "$lock"
   flock --wait 600 9 || { echo "ERROR: timed out waiting for the lock: $lock" >&2; exit 1; }
 }
+container_state() { docker inspect --type container --format '{{ "{{" }}.State.Status{{ "}}" }}' "$name" 2> /dev/null || true; }
+exists() { [ -n "$(docker ps --all --quiet --filter "name=^$name\$")" ]; }
+is_cdp_ready() { curl -fsS --max-time 2 "$cdp_url" > /dev/null 2>&1; }
+is_running() { [ -n "$(docker ps --quiet --filter "name=^$name\$" --filter status=running)" ]; }
+is_server_ready() { curl -fsS --max-time 2 "$server_url" > /dev/null 2>&1; }
 
 case "$usage_action" in
   start)
-    # 初回の pull は時間がかかるため、ロックを取る前に済ませる
-    docker image inspect "$image" > /dev/null 2>&1 || docker pull "$image"
+    # run-server の版はブラウザの版（ベースイメージのタグ）と揃える
+    base_tag="${base_image##*:}"
+    version=$(printf '%s\n' "$base_tag" | sed -n 's/^v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')
+    [ -n "$version" ] || { echo "ERROR: cannot read the Playwright version from the image tag: $base_image" >&2; exit 1; }
+    # Dockerfileを変えたら作り直されるように、内容のチェックサムをタグに含める
+    image="dotfiles-playwright:$base_tag-$(cksum < "$dockerfile" | cut -d' ' -f1)"
+    # どちらかのプロセスが終わったらコンテナごと終わらせ、片方だけで動き続けないようにする
+    # --no-sandbox はコンテナ自体が隔離の境界のため。公式イメージのChromiumのパスはアーキごとに違うため glob で解決する
+    command="/ms-playwright/chromium-*/chrome-linux*/chrome --headless --no-sandbox --remote-debugging-port=$port --user-data-dir=/tmp/profile about:blank & playwright-core run-server --host 127.0.0.1 --port $server_port & wait -n; exit 1"
+    # 初回のビルド（ベースイメージの取得を含む）は時間がかかるため、ロックを取る前に済ませる。動いていれば作り直さないので、ビルドもしない
+    if ! is_running && ! docker image inspect "$image" > /dev/null 2>&1; then
+      docker build --build-arg "BASE_IMAGE=$base_image" --build-arg "PLAYWRIGHT_VERSION=$version" --tag "$image" - < "$dockerfile"
+    fi
     acquire_lock
     state=$(container_state)
     # 削除中のコンテナは、消えるのを待ってから判定し直す
@@ -244,23 +261,25 @@ case "$usage_action" in
     esac
     if [ -z "$state" ]; then
       # 開発コンテナと同じネットワークに入れるため、ブラウザから開発コンテナの localhost のサーバーを開ける
-      # --no-sandbox はコンテナ自体が隔離の境界のため。公式イメージのChromiumのパスはアーキごとに違うため glob で解決する
       # 共有メモリは --shm-size で足りる（--ipc=host はホストのIPCを共有するため使わない）
-      docker run --detach --rm --name "$name" --init --shm-size=1gb --network "container:$dev_container" "$image" sh -c \
-        "exec /ms-playwright/chromium-*/chrome-linux*/chrome --headless --no-sandbox --remote-debugging-port=$port --user-data-dir=/tmp/profile about:blank" \
-        > /dev/null
+      docker run --detach --name "$name" --init --shm-size=1gb --network "container:$dev_container" "$image" bash -c "$command" > /dev/null
     fi
     running_image=$(docker inspect --type container --format '{{ "{{" }}.Config.Image{{ "}}" }}' "$name" 2> /dev/null || true)
     if [ -n "$running_image" ] && [ "$running_image" != "$image" ]; then
       echo "WARN: $name is running $running_image, not $image. To switch, run: mise -C ~/.dotfiles run playwright-browser stop" >&2
     fi
     for _ in $(seq 1 60); do
-      if is_running && is_ready; then echo "running: $name (${running_image:-$image}) -> $cdp_url"; exit 0; fi
-      # --rm のためChromiumが起動直後に落ちるとコンテナごと消える。消えたら待たずに失敗にする
-      if ! exists; then echo "ERROR: $name exited right after start. Run it by hand to see why: docker run --rm --network container:$dev_container $image" >&2; exit 1; fi
+      if is_running && is_cdp_ready && is_server_ready; then
+        echo "running: $name (${running_image:-$image}) -> CDP $cdp_url, run-server $server_ws_url"
+        exit 0
+      fi
+      # どちらかのプロセスが起動直後に落ちるとコンテナが止まる。止まったら待たずに失敗にする。コンテナはログを読めるように残す
+      if ! is_running; then echo "ERROR: $name exited right after start. See why: docker logs $name" >&2; exit 1; fi
       sleep 0.5
     done
-    echo "ERROR: $name is not answering on $cdp_url. Run: mise -C ~/.dotfiles run playwright-browser stop" >&2
+    is_cdp_ready || echo "ERROR: CDP is not answering on $cdp_url" >&2
+    is_server_ready || echo "ERROR: run-server is not answering on $server_url" >&2
+    echo "ERROR: $name is not ready. Check the logs first (stop and start delete them): docker logs $name. Then run: mise -C ~/.dotfiles run playwright-browser stop" >&2
     exit 1
     ;;
   stop)
@@ -269,11 +288,25 @@ case "$usage_action" in
     ;;
   status)
     # 状態を読むだけなので、ロックは取らない
-    if is_running && info=$(curl -fsS --max-time 2 "$cdp_url"); then
-      echo "running: $name ($(printf '%s' "$info" | grep -m1 '"Browser"' | tr -d ' ",'))"
-    else
-      echo "not running: $name"
+    if ! exists; then echo "not running: $name"; exit 0; fi
+    if ! is_running; then
+      echo "ERROR: $name has stopped ($(container_state)). See why: docker logs $name" >&2
+      exit 1
     fi
+    failed=0
+    if info=$(curl -fsS --max-time 2 "$cdp_url"); then
+      echo "running: $name CDP $cdp_url ($(printf '%s' "$info" | grep -m1 '"Browser"' | tr -d ' ",'))"
+    else
+      echo "ERROR: $name is running, but CDP is not answering on $cdp_url" >&2
+      failed=1
+    fi
+    if is_server_ready; then
+      echo "running: $name run-server $server_ws_url"
+    else
+      echo "ERROR: $name is running, but run-server is not answering on $server_url" >&2
+      failed=1
+    fi
+    exit "$failed"
     ;;
 esac
 '''
