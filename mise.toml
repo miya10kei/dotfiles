@@ -262,7 +262,7 @@ case "$usage_action" in
     if [ -z "$state" ]; then
       # 開発コンテナと同じネットワークに入れるため、ブラウザから開発コンテナの localhost のサーバーを開ける
       # 共有メモリは --shm-size で足りる（--ipc=host はホストのIPCを共有するため使わない）
-      docker run --detach --rm --name "$name" --init --shm-size=1gb --network "container:$dev_container" "$image" bash -c "$command" > /dev/null
+      docker run --detach --name "$name" --init --shm-size=1gb --network "container:$dev_container" "$image" bash -c "$command" > /dev/null
     fi
     running_image=$(docker inspect --type container --format '{{ "{{" }}.Config.Image{{ "}}" }}' "$name" 2> /dev/null || true)
     if [ -n "$running_image" ] && [ "$running_image" != "$image" ]; then
@@ -273,13 +273,13 @@ case "$usage_action" in
         echo "running: $name (${running_image:-$image}) -> CDP $cdp_url, run-server $server_ws_url"
         exit 0
       fi
-      # --rm のため、どちらかのプロセスが起動直後に落ちるとコンテナごと消える。消えたら待たずに失敗にする
-      if ! exists; then echo "ERROR: $name exited right after start. Run it by hand to see why: docker run --rm --init --network container:$dev_container $image bash -c '$command'" >&2; exit 1; fi
+      # どちらかのプロセスが起動直後に落ちるとコンテナが止まる。止まったら待たずに失敗にする。コンテナはログを読めるように残す
+      if ! is_running; then echo "ERROR: $name exited right after start. See why: docker logs $name" >&2; exit 1; fi
       sleep 0.5
     done
     is_cdp_ready || echo "ERROR: CDP is not answering on $cdp_url" >&2
     is_server_ready || echo "ERROR: run-server is not answering on $server_url" >&2
-    echo "ERROR: $name is not ready. Check the logs first (stop deletes them): docker logs $name. Then run: mise -C ~/.dotfiles run playwright-browser stop" >&2
+    echo "ERROR: $name is not ready. Check the logs first (stop and start delete them): docker logs $name. Then run: mise -C ~/.dotfiles run playwright-browser stop" >&2
     exit 1
     ;;
   stop)
@@ -288,7 +288,11 @@ case "$usage_action" in
     ;;
   status)
     # 状態を読むだけなので、ロックは取らない
-    if ! is_running; then echo "not running: $name"; exit 0; fi
+    if ! exists; then echo "not running: $name"; exit 0; fi
+    if ! is_running; then
+      echo "ERROR: $name has stopped ($(container_state)). See why: docker logs $name" >&2
+      exit 1
+    fi
     failed=0
     if info=$(curl -fsS --max-time 2 "$cdp_url"); then
       echo "running: $name CDP $cdp_url ($(printf '%s' "$info" | grep -m1 '"Browser"' | tr -d ' ",'))"
