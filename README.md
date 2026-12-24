@@ -54,7 +54,7 @@ mise -C ~/.dotfiles run playwright-browser stop    # コンテナごと消える
 ```
 
 - コンテナは `--network container:dev-env` で開発コンテナのネットワークに入る。dev-envは `--net=host` のため、実質ホストのネットワークを共有する。認証のないCDPが `127.0.0.1:9222`、run-serverが `127.0.0.1:9223` で待ち受ける。同じホストの他のプロセスは、どちらにも接続してブラウザを操作できる（run-serverは `--unsafe` を付けないため、接続側はブラウザの起動引数や実行ファイルを指定できない）。`--no-sandbox` のChromiumからは、ホストの loopback のサービスにも届く
-- イメージの版は `PLAYWRIGHT_IMAGE`、開発コンテナの名前（既定は `dev-env`）は `PLAYWRIGHT_DEV_CONTAINER`、CDPのポート（既定は `9222`）は `PLAYWRIGHT_CDP_PORT`、run-serverのポート（既定は `9223`）は `PLAYWRIGHT_SERVER_PORT` で変える
+- イメージの版は `PLAYWRIGHT_IMAGE`、開発コンテナの名前（既定は `dev-env`）は `PLAYWRIGHT_DEV_CONTAINER`、CDPのポート（既定は `9222`）は `PLAYWRIGHT_CDP_PORT`、run-serverのポート（既定は `9223`）は `PLAYWRIGHT_SERVER_PORT` で変える。`PLAYWRIGHT_IMAGE` は、タグが `vX.Y.Z` で始まるイメージを指定する（digest指定は使えない）
 - CDPのポートを変えるときは、リポジトリ直下の `Dockerfile` の `PLAYWRIGHT_CDP_PORT` を書き換える（`PLAYWRIGHT_MCP_CDP_ENDPOINT` と、タスクが使うポートはこの値から決まる）。あわせて `config/playwright/cli.config.json` の `cdpEndpoint`（JSONのため値を直書きしている）も直す。環境変数がないときにタスクが使う既定値は `mise.toml` の `port=` にある。環境変数が設定されていればそちらが優先され、このファイルは環境変数がないときだけ使われる
 - 初回の `start` は、公式イメージに同じ版の `playwright-core` を足したイメージ（`config/playwright/Dockerfile`）をビルドする。版と `config/playwright/Dockerfile` が同じなら、2回目以降はビルドもダウンロードもしない
 - イメージの版を上げるときは、`mise.toml` の `playwright-browser` の `base_image` の既定値を書き換え、`stop` してから `start` する（run-serverの版はタグから決まる）。動いているコンテナは版が変わっても作り直されない（版が違うと警告が出る）。公開から7日未満の版はビルドが失敗する。使わなくなった `dotfiles-playwright:*` のイメージは `docker image rm` で消す
