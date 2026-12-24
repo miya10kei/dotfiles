@@ -68,7 +68,7 @@ mise -C ~/.dotfiles run playwright-browser stop    # コンテナごと消える
 環境変数 `PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:9223/` を付けると、テストランナーはコンテナのブラウザを使う。テストが起動するサーバーには `localhost` のまま届く。`chromium.launch()` を直接呼ぶコードは、この環境変数を使わず手元でブラウザを起動する。
 
 - テスト側のPlaywrightは、コンテナと同じ 1.65 系でなければならない。メジャーかマイナーが違うと `428 Precondition Required`（`Playwright version mismatch`）で接続に失敗する。このため開発コンテナ全体には設定せず、版が合うリポジトリにだけ設定する
-- 設定するリポジトリには、追跡しない `mise.local.toml` をルートに置く。miseは親ディレクトリの設定も読むため、`.claude/worktrees/` の下のworktreeにも効く。`mise run` と、miseを有効にしたシェルに反映される
+- 設定するリポジトリには、追跡しない `mise.local.toml` をルートに置き、コミットに混ざらないように `.git/info/exclude` にファイル名を足す。run-serverのポートを変えたときは、このファイルの値も直す。miseは親ディレクトリの設定も読むため、`.claude/worktrees/` の下のworktreeにも効く。`mise run` と、miseを有効にしたシェルに反映される
 
     ```toml
     [env]

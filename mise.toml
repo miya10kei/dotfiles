@@ -199,6 +199,7 @@ server_port="${PLAYWRIGHT_SERVER_PORT:-9223}"
 cdp_url="http://localhost:$port/json/version"
 # Node は localhost を ::1 に解決することがあるため、run-server は 127.0.0.1 で指定する
 server_url="http://127.0.0.1:$server_port/json"
+server_ws_url="ws://127.0.0.1:$server_port/"
 
 # run-server の版はブラウザの版（ベースイメージのタグ）と揃える
 base_tag="${base_image##*:}"
@@ -269,7 +270,7 @@ case "$usage_action" in
     fi
     for _ in $(seq 1 60); do
       if is_running && is_cdp_ready && is_server_ready; then
-        echo "running: $name (${running_image:-$image}) -> CDP $cdp_url, run-server ws://127.0.0.1:$server_port/"
+        echo "running: $name (${running_image:-$image}) -> CDP $cdp_url, run-server $server_ws_url"
         exit 0
       fi
       # --rm のため、どちらかのプロセスが起動直後に落ちるとコンテナごと消える。消えたら待たずに失敗にする
@@ -296,7 +297,7 @@ case "$usage_action" in
       failed=1
     fi
     if is_server_ready; then
-      echo "running: $name run-server ws://127.0.0.1:$server_port/"
+      echo "running: $name run-server $server_ws_url"
     else
       echo "ERROR: $name is running, but run-server is not answering on $server_url" >&2
       failed=1
