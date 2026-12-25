@@ -24,6 +24,7 @@ ffmpeg      = "latest"
 
 # aqua packages
 "aqua:ajeetdsouza/zoxide"     = "latest"
+"aqua:amir20/dtop"            = "latest"
 "aqua:astral-sh/uv"           = "latest"
 "aqua:aws/aws-cli"            = "latest"
 "aqua:BurntSushi/ripgrep"     = "latest"
