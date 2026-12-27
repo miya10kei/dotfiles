@@ -99,7 +99,12 @@ RUN --mount=type=cache,target=/home/${UNAME}/.cache,uid=${UID},gid=${GID} \
     eval "$(mise activate bash)" \
     && mise run setup-nvim
 
+RUN { du -sm ~/.local ~/.local/share/* ~/.local/share/mise/* ~/.local/share/aube/* 2>/dev/null; du -sm ~/.local/share/mise/installs/* | sort -rn | head -40; } || true
 RUN mise run slim \
+    && { du -sm ~/.local ~/.local/share/* ~/.local/share/mise/* ~/.local/share/aube/* 2>/dev/null; du -sm ~/.local/share/mise/installs/* | sort -rn | head -40; } \
+    && F="$(mise where ffmpeg)" && "$F/bin/ffmpeg" -loglevel error -f lavfi -i testsrc2=d=1 -f lavfi -i sine=d=1 -c:v libx264 -c:a aac /tmp/a.mp4 \
+    && "$F/bin/ffmpeg" -loglevel error -i /tmp/a.mp4 -c:v libvpx-vp9 -c:a libopus /tmp/a.webm \
+    && "$F/bin/ffprobe" -v error -show_entries stream=codec_name /tmp/a.webm \
     && mkdir -p "${HOME}/out${HOME}" \
     && mv "${HOME}/.local" "${HOME}/.config" "${HOME}/out${HOME}/"
 
