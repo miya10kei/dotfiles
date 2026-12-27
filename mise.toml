@@ -14,7 +14,6 @@ task.run_auto_install = false
 "~/.config/claude"              = { source = "config/claude" }
 "~/.config/eas-cli-nodejs"      = { source = "data-volume/eas-cli" }
 "~/.config/git/hooks"           = { source = "config/git/hooks" }
-"~/.config/gws"                 = { source = "config/gws" }
 "~/.config/herdr"               = { source = "config/herdr" }
 "~/.config/mise"                = { source = "config/mise" }
 "~/.config/npm"                 = { source = "config/npm" }
