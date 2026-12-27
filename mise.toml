@@ -35,6 +35,7 @@ task.run_auto_install = false
 "~/.markdownlintrc"             = { mode = "absent" }
 "~/.password-store"             = { source = "data-volume/pass" }
 "~/.playwright/cli.config.json" = { source = "config/playwright/cli.config.json" }
+"~/.psqlrc"                     = { source = "config/psql/psqlrc" }
 "~/.zsh_history"                = { source = "data-volume/zsh-history/.zsh_history" }
 
 # symlinkだけでは表せない配置。pre-dotfilesはsymlinkの配置に依存しないため、配置が競合で失敗しても実行される

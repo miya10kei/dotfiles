@@ -1,0 +1,29 @@
+-- 端末で使うときだけ設定する。psqlrcは `psql -c` やパイプでも読まれるため、スクリプトの出力を変えないようにする
+\! test -t 0 && test -t 1
+\if :SHELL_ERROR
+\else
+    -- 設定の変更を知らせる表示を消す。-q の指定を壊さないよう、最後に元の値へ戻す
+    \set saved_quiet :QUIET
+    \set QUIET on
+
+    -- 画面の幅に収まらない結果は、自動で縦表示にする
+    -- format=wrapped では縦表示に切り替わらず表の中で折り返されるため、alignedのままにする
+    \pset format aligned
+    \x auto
+    -- 縦表示の区切り線が、長い値に合わせて伸びないようにする
+    \pset xheader_width page
+
+    -- psqlは折り返した後の行数を数えず、長い値が画面から流れても既定ではページャーを使わないため、常に使う
+    \pset pager always
+    -- -F: 1画面に収まるときはすぐ終わる、-X: 終了後も結果を画面に残す。長い行は画面の端で折り返す
+    \setenv PSQL_PAGER 'less -FX'
+
+    -- 使い方: SELECT id, :json(payload) FROM t;
+    \set json jsonb_pretty
+
+    \echo '表に固定: \\x off（lessで -S を打つと横スクロール）  自動に戻す: \\x auto'
+    \echo 'JSONの整形: SELECT :json(列名) FROM ...（json型は 列名::jsonb）'
+
+    \set QUIET :saved_quiet
+    \unset saved_quiet
+\endif
