@@ -77,7 +77,6 @@ ffmpeg      = "latest"
 # pipx packages
 "pipx:aws-sam-cli" = "latest"
 "pipx:pgcli"       = "latest"
-"pipx:sqlfluff"    = "latest"
 "pipx:yamllint"    = "latest"
 
 [settings]
