@@ -1,5 +1,6 @@
 [env]
 ASDF_LUA_LUAROCKS_VERSION = "3.13.0"
+# rust はイメージに入れず、必要なときに `mise use rust` などで入れる
 # rust(rustup) の実体は既定で ~/.cargo, ~/.rustup に置かれ、devenv イメージの ~/.local 持ち越しから漏れるため ~/.local 配下へ寄せる
 CARGO_HOME  = "{{env.HOME}}/.local/share/cargo"
 RUSTUP_HOME = "{{env.HOME}}/.local/share/rustup"
@@ -17,7 +18,6 @@ lua         = "latest"
 neovim      = "latest"
 node        = "lts"
 python      = "3.13"
-rust        = { version = "latest", profile = "minimal", components = "rustfmt,clippy" }
 terraform   = "latest"
 tree-sitter = "latest"
 ffmpeg      = "latest"
@@ -148,8 +148,7 @@ rm -rf \
     "$HOME/.cache" \
     "$INSTALLS"/*/*/{share/man,share/doc,man,doc} \
     "$INSTALLS"/java/*/{jmods,lib/src.zip} \
-    "$INSTALLS"/node/*/include \
-    "$HOME/.local/share/rustup/toolchains"/*/share/{doc,man}
+    "$INSTALLS"/node/*/include
 # ffmpegはcondaの依存パッケージごと入る。変換に使わない開発用ファイルと、OpenVINO（AI推論フィルター）・Intel GPU（VA-API）のプラグインを消す
 rm -rf "$INSTALLS"/ffmpeg/*/{include,lib/dri,lib/openvino-*,lib/*.a,share/gir-1.0,share/locale}
 # docker/cliは静的バンドル一式（dockerd・containerdなど）で入る。コンテナはホストのdocker.sockを使うため、dockerだけ残す
