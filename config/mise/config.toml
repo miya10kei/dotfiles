@@ -24,12 +24,10 @@ ffmpeg      = "latest"
 
 # aqua packages
 "aqua:ajeetdsouza/zoxide"     = "latest"
-"aqua:amir20/dtop"            = "latest"
 "aqua:astral-sh/uv"           = "latest"
 "aqua:aws/aws-cli"            = "latest"
 "aqua:BurntSushi/ripgrep"     = "latest"
 "aqua:charmbracelet/gum"      = "latest"
-"aqua:ClementTsang/bottom"    = "latest"
 "aqua:cli/cli"                = "latest"
 "aqua:dandavison/delta"       = "latest"
 "aqua:docker/buildx"          = "latest"
