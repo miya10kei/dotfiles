@@ -1,3 +1,38 @@
+# コマンドが出力する初期化スクリプトを ~/.cache/zsh に保存し、次の起動からはコマンドを実行せずに読み込む
+# 使い方: source_cached <名前> <出力に影響するファイル（空白区切り。なければ空）> <コマンド> [引数...]
+# コマンドの実体と、渡したファイルのパス・更新時刻・サイズが変わったら作り直す
+function source_cached() {
+    local _name=$1 _deps=$2
+    shift 2
+    local _bin=${commands[$1]:A}
+    # miseのshimは実体がmise本体で、ツールの版が変わったことを検出できないため、キャッシュしない
+    if [[ ${_bin:t} == mise && $1 != mise ]] || ! zmodload -F zsh/stat b:zstat; then
+        eval "$("$@")"
+        return
+    fi
+
+    local _file="$HOME/.cache/zsh/$_name.zsh" _key="# $*" _path _head=
+    local -A _stat
+    for _path in $_bin ${=_deps}; do
+        _stat=()
+        zstat -H _stat $_path 2> /dev/null
+        _key+=" $_path:$_stat[mtime]:$_stat[size]"
+    done
+
+    [[ -r $_file ]] && IFS= read -r _head < "$_file"
+    if [[ $_head != "$_key" ]]; then
+        local _output
+        # 失敗した出力は保存しない
+        _output=$("$@") || return
+        # 保存できない環境でも、初期化はそのまま行う
+        if ! { mkdir -p "${_file:h}" && print -r -- "$_key"$'\n'"$_output" > "$_file.$$" && mv -f "$_file.$$" "$_file"; } 2> /dev/null; then
+            eval "$_output"
+            return
+        fi
+    fi
+    source "$_file"
+}
+
 function main() {
     PROMPT='%~$ '
 
@@ -143,11 +178,11 @@ function main() {
     fi
 
     if builtin command -v mise > /dev/null 2>&1; then
-        eval "$(mise completion zsh)"
+        source_cached mise-completion '' mise completion zsh
     fi
 
     if builtin command -v sheldon > /dev/null 2>&1; then
-        eval "$(sheldon source)"
+        source_cached sheldon "$HOME/.config/sheldon/plugins.toml $HOME/.local/share/sheldon/plugins.lock" sheldon source
     fi
 
     autoload -Uz add-zsh-hook
@@ -168,11 +203,11 @@ function main() {
     fi
 
     if builtin command -v starship > /dev/null 2>&1; then
-        eval "$(starship init zsh)"
+        source_cached starship '' starship init zsh
     fi
 
     if builtin command -v zoxide > /dev/null 2>&1; then
-        eval "$(zoxide init zsh)"
+        source_cached zoxide '' zoxide init zsh
     fi
 
 }
