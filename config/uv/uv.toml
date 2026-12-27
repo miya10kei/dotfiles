@@ -1,4 +1,8 @@
+# [[index]] のexclude-newerは実験的な機能のため、使うたびに出る警告を止める
+preview-features = ["index-exclude-newer"]
+
 [[index]]
+name          = "takumi-guard"
 url           = "https://pypi.flatt.tech/simple/"
 default       = true
 exclude-newer = "7 days"
