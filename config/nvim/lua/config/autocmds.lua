@@ -73,17 +73,3 @@ autocmd.create_group("WorktreeStatusline", {
     },
   },
 })
-
--- LSPクライアントの強制停止（終了時にLSPのプロセスを残さないため）
-autocmd.create_group("LspForceStopOnExit", {
-  {
-    event = "VimLeavePre",
-    opts = {
-      callback = function()
-        for _, client in ipairs(vim.lsp.get_clients()) do
-          client:stop(true)
-        end
-      end,
-    },
-  },
-})

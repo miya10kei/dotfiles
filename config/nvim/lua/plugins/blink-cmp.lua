@@ -33,19 +33,10 @@ return {
 
         ["<C-b>"] = { "scroll_documentation_up", "fallback" },
         ["<C-f>"] = { "scroll_documentation_down", "fallback" },
-
-        ["<C-s>"] = { "show_signature", "hide_signature", "fallback" },
       },
-      signature = { enabled = true },
       sources = {
-        default = { "lazydev", "lsp", "path", "snippets", "buffer", "ripgrep", "emoji", "env" },
+        default = { "path", "snippets", "buffer", "ripgrep", "emoji", "env" },
         providers = {
-          -- require("...") のモジュール名や ---@module の補完（lazydev.nvim）
-          lazydev = {
-            name = "LazyDev",
-            module = "lazydev.integrations.blink",
-            score_offset = 100,
-          },
           ripgrep = {
             name = "Ripgrep",
             module = "blink-ripgrep",

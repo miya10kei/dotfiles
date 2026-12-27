@@ -52,11 +52,4 @@ opt.tabstop = 4
 opt.updatetime = 250
 opt.virtualedit = "onemore"
 
--- GitHub Actionsのワークフローはyamllsで扱えるよう専用のfiletypeにする
-vim.filetype.add({
-  pattern = {
-    [".*/%.github/workflows/.*%.ya?ml"] = "yaml.ghaction",
-  },
-})
-
 vim.api.nvim_create_user_command("Jq", "%!jq '.'", { desc = "Format the buffer as JSON with jq" })
