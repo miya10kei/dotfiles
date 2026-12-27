@@ -1,12 +1,8 @@
 [env]
-ASDF_LUA_LUAROCKS_VERSION = "3.13.0"
 # rust はイメージに入れず、必要なときに `mise use rust` などで入れる
 # rust(rustup) の実体は既定で ~/.cargo, ~/.rustup に置かれ、devenv イメージの ~/.local 持ち越しから漏れるため ~/.local 配下へ寄せる
 CARGO_HOME  = "{{env.HOME}}/.local/share/cargo"
 RUSTUP_HOME = "{{env.HOME}}/.local/share/rustup"
-
-[plugins]
-lua = "https://github.com/mise-plugins/mise-lua.git"
 
 [tools]
 # Language runtimes
@@ -14,7 +10,6 @@ chamber     = "latest"
 cloudflared = "latest"
 java        = "25"
 kotlin      = "latest"
-lua         = "latest"
 neovim      = "latest"
 node        = "lts"
 python      = "3.13"
