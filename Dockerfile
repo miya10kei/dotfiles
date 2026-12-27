@@ -167,7 +167,7 @@ ENV MISE_DATA_DIR="${HOME}/.local/share/mise"
 
 # Playwrightのブラウザは開発コンテナではなく、公式イメージのコンテナ（mise -C ~/.dotfiles run playwright-browser start）で動かす
 # CDPのポートは PLAYWRIGHT_CDP_PORT で決め、接続先とmiseのタスクはこの値を使う（変えるときは config/playwright/cli.config.json も直す）
-# MCPとplaywright-cliの両方がこの環境変数を読む。ブラウザが動いていないときは、手元で起動せず接続エラーになる
+# 名前にMCPと付くが、playwright-cliが読む環境変数なので消さない。ブラウザが動いていないときは、手元で起動せず接続エラーになる
 ENV PLAYWRIGHT_CDP_PORT="9222"
 ENV PLAYWRIGHT_MCP_CDP_ENDPOINT="http://localhost:${PLAYWRIGHT_CDP_PORT}"
 ENV PLAYWRIGHT_MCP_ISOLATED="true"
