@@ -87,7 +87,6 @@ ffmpeg      = "latest"
 "aqua:tamasfe/taplo"             = "latest"
 
 # linters / formatters
-"aqua:aquasecurity/trivy"   = "latest"
 "aqua:astral-sh/ruff"       = "latest"
 "aqua:crate-ci/typos"       = "latest"
 "aqua:google/yamlfmt"       = "latest"
