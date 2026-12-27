@@ -169,14 +169,17 @@ run = '''
 #!/usr/bin/env bash
 set -euo pipefail
 INSTALLS="${MISE_DATA_DIR:-$HOME/.local/share/mise}/installs"
+# conda-packagesは、condaバックエンド（ffmpeg）が取得したアーカイブの置き場所。インストール後は使わない
 rm -rf \
-    "${MISE_DATA_DIR:-$HOME/.local/share/mise}/downloads" \
+    "${MISE_DATA_DIR:-$HOME/.local/share/mise}"/{conda-packages,downloads} \
     "$HOME/.cache" \
     "$INSTALLS"/*/*/{share/man,share/doc,man,doc} \
     "$INSTALLS"/vfox-mise-plugins-vfox-gcloud/*/{platform/ext-runtime,platform/bundledpythonunix,deb,rpm,RELEASE_NOTES,README} \
     "$INSTALLS"/java/*/{jmods,lib/src.zip} \
     "$INSTALLS"/node/*/include \
     "$HOME/.local/share/rustup/toolchains"/*/share/{doc,man}
+# ffmpegはcondaの依存パッケージごと入る。変換に使わない開発用ファイルと、OpenVINO（AI推論フィルター）・Intel GPU（VA-API）のプラグインを消す
+rm -rf "$INSTALLS"/ffmpeg/*/{include,lib/dri,lib/openvino-*,lib/*.a,share/gir-1.0,share/locale}
 # docker/cliは静的バンドル一式（dockerd・containerdなど）で入る。コンテナはホストのdocker.sockを使うため、dockerだけ残す
 rm -f "$INSTALLS"/aqua-docker-cli/*/docker/{dockerd,containerd,containerd-shim-runc-v2,ctr,docker-init,docker-proxy,runc}
 '''
