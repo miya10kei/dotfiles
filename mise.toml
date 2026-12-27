@@ -202,12 +202,12 @@ server_ws_url="ws://127.0.0.1:$server_port/"
 # TMPDIRは呼び出し元ごとに違うため、排他できるよう場所を固定する（このタスクは開発コンテナの中で動く前提）
 lock=/tmp/playwright-browser.lock
 
-# 環境変数はイメージのビルド時に展開される。実行時に PLAYWRIGHT_CDP_PORT だけ変えると、MCPとCLIは古いポートに繋ぎに行く
+# 環境変数はイメージのビルド時に展開される。実行時に PLAYWRIGHT_CDP_PORT だけ変えると、playwright-cliは古いポートに繋ぎに行く
 endpoint_port="${PLAYWRIGHT_MCP_CDP_ENDPOINT:-}"
 endpoint_port="${endpoint_port##*:}"
 endpoint_port="${endpoint_port%%/*}"
 if [ -n "$endpoint_port" ] && [ "$endpoint_port" != "$port" ]; then
-  echo "WARN: PLAYWRIGHT_MCP_CDP_ENDPOINT uses port $endpoint_port, but PLAYWRIGHT_CDP_PORT is $port. MCP and playwright-cli will not reach this browser" >&2
+  echo "WARN: PLAYWRIGHT_MCP_CDP_ENDPOINT uses port $endpoint_port, but PLAYWRIGHT_CDP_PORT is $port. playwright-cli will not reach this browser" >&2
 fi
 
 # docker に繋がらないときに「コンテナがない」と誤判定しないよう、先に確かめる
