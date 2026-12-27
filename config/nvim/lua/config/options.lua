@@ -52,7 +52,7 @@ opt.tabstop = 4
 opt.updatetime = 250
 opt.virtualedit = "onemore"
 
--- GitHub Actionsのワークフローはactionlintとyamllsで扱えるよう専用のfiletypeにする
+-- GitHub Actionsのワークフローはyamllsで扱えるよう専用のfiletypeにする
 vim.filetype.add({
   pattern = {
     [".*/%.github/workflows/.*%.ya?ml"] = "yaml.ghaction",
