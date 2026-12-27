@@ -61,7 +61,6 @@ ffmpeg      = "latest"
 "github:miya10kei/mkccstatus" = { version = "latest", minimum_release_age = "0d" }
 "github:miya10kei/mktop"      = { version = "latest", minimum_release_age = "0d" }
 "github:ogulcancelik/herdr"   = "latest"
-"github:rtk-ai/rtk"           = "latest"
 
 # npm packages
 "npm:@playwright/cli" = "latest"
