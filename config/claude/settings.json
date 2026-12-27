@@ -274,8 +274,8 @@
   },
   "statusLine": {
     "type": "command",
-    "refreshInterval": 10,
-    "command": "~/.local/share/mise/shims/ccstatusline"
+    "refreshInterval": 2,
+    "command": "~/.local/share/mise/installs/github-miya10kei-mkccstatus/latest/mkccstatus"
   },
   "enabledPlugins": {
     "atlassian@claude-plugins-official": true,

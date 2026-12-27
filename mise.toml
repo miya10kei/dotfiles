@@ -11,7 +11,6 @@ task.run_auto_install = false
 
 [dotfiles]
 "~/.config/aws"                 = { source = "config/aws" }
-"~/.config/ccstatusline"        = { source = "config/ccstatusline" }
 "~/.config/claude"              = { source = "config/claude" }
 "~/.config/eas-cli-nodejs"      = { source = "data-volume/eas-cli" }
 "~/.config/git/hooks"           = { source = "config/git/hooks" }
