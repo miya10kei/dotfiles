@@ -103,10 +103,6 @@ ffmpeg      = "latest"
 "pipx:sqlfluff"    = "latest"
 "pipx:yamllint"    = "latest"
 
-# vfox packages
-# mise 2026.10.21 の内蔵 vfox-gcloud は python.lua を解決できず壊れているため、修正済みの git 版を使う (jdx/mise#15034)
-"vfox:mise-plugins/vfox-gcloud" = "latest"
-
 # http downloads
 # docker-language-serverは単一バイナリを配布している。Goでビルドしないようhttpで入れる
 "http:docker-language-server" = { version = "latest", version_order = "semver", version_list_url = "https://api.github.com/repos/docker/docker-language-server/releases?per_page=100", version_regex = 'releases/download/v(\d+\.\d+\.\d+)/docker-language-server-', url = "https://github.com/docker/docker-language-server/releases/download/v{{ version }}/docker-language-server-{{ os(macos=\"darwin\") }}-{{ arch(x64=\"amd64\") }}-v{{ version }}", bin = "docker-language-server" }
@@ -173,7 +169,6 @@ rm -rf \
     "${MISE_DATA_DIR:-$HOME/.local/share/mise}"/{conda-packages,downloads} \
     "$HOME/.cache" \
     "$INSTALLS"/*/*/{share/man,share/doc,man,doc} \
-    "$INSTALLS"/vfox-mise-plugins-vfox-gcloud/*/{platform/ext-runtime,platform/bundledpythonunix,deb,rpm,RELEASE_NOTES,README} \
     "$INSTALLS"/java/*/{jmods,lib/src.zip} \
     "$INSTALLS"/node/*/include \
     "$HOME/.local/share/rustup/toolchains"/*/share/{doc,man}
