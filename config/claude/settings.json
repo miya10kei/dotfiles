@@ -93,7 +93,6 @@
       "Bash(pnpm run test *)",
       "Bash(pnpm run type-check *)",
       "Bash(pnpm test *)",
-      "Bash(python3 */fetch-gmail/scripts/*)",
       "Bash(read *)",
       "Bash(readlink *)",
       "Bash(sam validate *)",
