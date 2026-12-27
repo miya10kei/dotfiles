@@ -10,7 +10,10 @@ function main() {
     export PAID_MCP_VAULT_BACKEND=pass
     export TAKUMI_GUARD_TOKEN=$(pass show takumi-guard/token 2>/dev/null || echo "")
     if [[ -n "$TAKUMI_GUARD_TOKEN" ]]; then
-        export UV_DEFAULT_INDEX="https://token:${TAKUMI_GUARD_TOKEN}@pypi.flatt.tech/simple/"
+        # UV_DEFAULT_INDEX は uv.toml の [[index]] を exclude-newer（7日制限）ごと置き換えるため使わず、認証情報だけを渡す
+        # 変数名の TAKUMI_GUARD は uv.toml の [[index]] の name から決まる
+        export UV_INDEX_TAKUMI_GUARD_USERNAME=token
+        export UV_INDEX_TAKUMI_GUARD_PASSWORD="$TAKUMI_GUARD_TOKEN"
         export PIP_INDEX_URL="https://token:${TAKUMI_GUARD_TOKEN}@pypi.flatt.tech/simple/"
     fi
 
