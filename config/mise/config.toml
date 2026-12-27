@@ -67,22 +67,6 @@ ffmpeg      = "latest"
 # (更新しないと mise install が失敗し、イメージのビルドが止まる)
 "npm:twilio-cli" = { version = "latest", trust_policy_excludes = ["@twilio/cli-core@9.3.0"] }
 
-# language servers (npm)
-"npm:@microsoft/compose-language-service" = "latest"
-"npm:bash-language-server"                = "latest"
-"npm:pyright"                             = "latest"
-"npm:typescript"                          = "latest"
-"npm:typescript-language-server"          = "latest"
-"npm:vscode-langservers-extracted"        = "latest"
-"npm:yaml-language-server"                = "latest"
-
-# language servers (aqua)
-"aqua:artempyanykh/marksman"     = "latest"
-"aqua:hashicorp/terraform-ls"    = "latest"
-"aqua:LuaLS/lua-language-server" = "latest"
-"aqua:rust-lang/rust-analyzer"   = "latest"
-"aqua:tamasfe/taplo"             = "latest"
-
 # linters / formatters
 "aqua:astral-sh/ruff"       = "latest"
 "aqua:crate-ci/typos"       = "latest"
@@ -91,6 +75,7 @@ ffmpeg      = "latest"
 "aqua:JohnnyMorganz/StyLua" = "latest"
 "aqua:koalaman/shellcheck"  = "latest"
 "aqua:pinterest/ktlint"     = "latest"
+"aqua:tamasfe/taplo"        = "latest"
 "npm:markdownlint-cli2"     = "latest"
 "npm:prettier"              = "latest"
 
@@ -99,10 +84,6 @@ ffmpeg      = "latest"
 "pipx:pgcli"       = "latest"
 "pipx:sqlfluff"    = "latest"
 "pipx:yamllint"    = "latest"
-
-# http downloads
-# docker-language-serverは単一バイナリを配布している。Goでビルドしないようhttpで入れる
-"http:docker-language-server" = { version = "latest", version_order = "semver", version_list_url = "https://api.github.com/repos/docker/docker-language-server/releases?per_page=100", version_regex = 'releases/download/v(\d+\.\d+\.\d+)/docker-language-server-', url = "https://github.com/docker/docker-language-server/releases/download/v{{ version }}/docker-language-server-{{ os(macos=\"darwin\") }}-{{ arch(x64=\"amd64\") }}-v{{ version }}", bin = "docker-language-server" }
 
 [settings]
 experimental                        = true
