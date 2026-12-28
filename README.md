@@ -6,13 +6,12 @@
 
 - Docker
 - [mise](https://mise.jdx.dev/)（ホストで `mise trust ~/.dotfiles/mise.toml` を一度実行しておく）
-- `GITHUB_TOKEN` 環境変数（イメージのビルド時）
 
 ## セットアップ
 
 ```bash
-# Docker開発環境のビルド（GITHUB_TOKENが必要）
-export GITHUB_TOKEN=<your-token>
+# Docker開発環境のビルド
+# GitHubの回数制限（403 や rate limit のエラー）で失敗するときだけ、先に export GITHUB_TOKEN=<your-token> を実行する
 mise -C ~/.dotfiles run build-dev-env
 
 # dotfilesのデプロイ（Docker環境用）
