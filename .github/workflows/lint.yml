@@ -51,6 +51,7 @@ jobs:
             aqua:tamasfe/taplo
             aqua:crate-ci/typos
             aqua:google/yamlfmt
+            aqua:zizmorcore/zizmor
             npm:markdownlint-cli2
             pipx:yamllint
 
@@ -60,3 +61,9 @@ jobs:
       # lefthookのgitleaksはステージした変更だけを見るため、CIでは全履歴を走査する
       - name: Scan history for secrets
         run: gitleaks git --redact --no-banner
+
+      # lefthookのzizmorは通信しないため、既知の脆弱性があるactionなど、GitHubのAPIが要る監査はCIで行う
+      - name: Audit workflows online
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor --no-progress .github/workflows

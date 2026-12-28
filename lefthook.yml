@@ -63,6 +63,11 @@ pre-commit:
       glob: "**/*.{yml,yaml}"
       run: yamllint -c config/yamllint/config {staged_files}
 
+    # トークンの有無で結果が変わらないよう、通信なしで調べる。通信が要る監査はCIで行う
+    - name: zizmor
+      glob: ".github/workflows/*.{yml,yaml}"
+      run: zizmor --offline --no-progress {staged_files}
+
     - name: zsh
       glob:
         - "**/*.zsh"

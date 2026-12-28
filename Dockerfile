@@ -62,17 +62,16 @@ RUN curl -fsSL https://mise.run | sh
 ENV PATH="${HOME}/.local/bin:${PATH}"
 
 COPY --chown="${UNAME}:${GNAME}" ./config/mise/ ${HOME}/.config/mise/
+# GITHUB_TOKENは任意。miseがGitHubのAPIを直接呼ぶときの回数制限（トークンなしは1時間60回）を避けるために使う
 # ~/.cache（miseのダウンロードキャッシュやuvのキャッシュ）と ~/.npm はキャッシュマウントにし、次回のビルドで再利用する
-RUN --mount=type=secret,id=GITHUB_TOKEN,mode=0444 \
+RUN --mount=type=secret,id=GITHUB_TOKEN,env=GITHUB_TOKEN \
     --mount=type=cache,target=/home/${UNAME}/.cache,uid=${UID},gid=${GID} \
     --mount=type=cache,target=/home/${UNAME}/.npm,uid=${UID},gid=${GID} \
-    GITHUB_TOKEN="$(cat /run/secrets/GITHUB_TOKEN)" && export GITHUB_TOKEN && \
     mise install
 
-RUN --mount=type=secret,id=GITHUB_TOKEN,mode=0444 \
+RUN --mount=type=secret,id=GITHUB_TOKEN,env=GITHUB_TOKEN \
     --mount=type=cache,target=/home/${UNAME}/.cache,uid=${UID},gid=${GID} \
     --mount=type=cache,target=/home/${UNAME}/.npm,uid=${UID},gid=${GID} \
-    GITHUB_TOKEN="$(cat /run/secrets/GITHUB_TOKEN)" && export GITHUB_TOKEN && \
     eval "$(mise activate bash)" && \
     mise run install-bins
 
