@@ -134,4 +134,7 @@ rm -rf \
 rm -rf "$INSTALLS"/ffmpeg/*/{include,lib/dri,lib/openvino-*,lib/*.a,share/gir-1.0,share/locale}
 # docker/cliは静的バンドル一式（dockerd・containerdなど）で入る。コンテナはホストのdocker.sockを使うため、dockerだけ残す
 rm -f "$INSTALLS"/aqua-docker-cli/*/docker/{dockerd,containerd,containerd-shim-runc-v2,ctr,docker-init,docker-proxy,runc}
+# tree-sitterはnvimのパーサーを作るときだけ使う。完成したイメージにはCコンパイラーがなくパーサーを作れないため、作り終えたら消す
+# （ディレクトリは残す。消すとmiseが未インストールと判定する）
+rm -f "$INSTALLS"/tree-sitter/*/tree-sitter
 '''
