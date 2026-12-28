@@ -113,7 +113,8 @@ docker build \
   "{{ config_root }}"
 # miseステージは毎回作り直す（MISE_REFRESHを変える）。latest指定のツールとmise本体は、
 # RUNの層がキャッシュされると設定を変えない限り更新されないため。aptの層はキャッシュを使う
-# --no-cache-filter miseは使わない。miseステージは作り直されるが、最終ステージのCOPYが前回のキャッシュに当たり、古いツールのままのイメージになる
+# --no-cache-filter miseは使わない。Docker 29.10（BuildKit 0.35）では、miseステージを作り直しても、最終ステージのCOPYが前回のキャッシュに当たり、
+# 古いツールのままのイメージになるため（28.0では起きない）
 # ビルドキャッシュ（キャッシュマウントを含む）は次回のビルドで再利用するため残し、不要になったイメージだけ消す
 docker image prune --force
 if command -v rdctl >/dev/null 2>&1; then rdctl shell sudo fstrim -v /mnt/data; fi

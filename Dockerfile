@@ -84,6 +84,7 @@ RUN --mount=type=cache,target=/home/${UNAME}/.cache,uid=${UID},gid=${GID} \
 RUN mise run slim
 
 # 大きいツールは out/<名前> に分け、最終ステージで別々のレイヤーにする。変わっていないツールのレイヤーは、再ビルドしても使い回される
+# sam-cliは大きいが、入れるたびに中身（uv-receipt.toml）が変わって使い回せないため分けない
 # ツールを外しても最終ステージのCOPYが失敗しないよう、なければ空のディレクトリにする
 RUN split() { \
         mkdir -p "out/$1${HOME}"; \
@@ -95,7 +96,6 @@ RUN split() { \
     && split java .local/share/mise/installs/java \
     && split ffmpeg .local/share/mise/installs/ffmpeg \
     && split aws-cli .local/share/mise/installs/aqua-aws-aws-cli \
-    && split sam-cli .local/share/mise/installs/pipx-aws-sam-cli \
     && split mise .local/bin/mise \
     && split claude .local/share/claude \
     && split rest .local \
@@ -153,11 +153,11 @@ RUN groupadd docker --gid "${DKID}" \
 USER ${UNAME}
 ENV  HOME="/home/${UNAME}"
 
-# --linkを付けると、前のレイヤーが変わっても、中身が同じ後のレイヤーを使い回せる。/etc/passwdを読めず名前を解決できないため、数値で指定する
+# --linkを付けると、前のレイヤーが変わっても、中身が同じ後のレイヤーを使い回せる（BuildKit 0.20では使い回せないため、変わりにくい順に並べる）。
+# --chownは/etc/passwdを読めず名前を解決できないため、数値で指定する
 COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/java/" /
 COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/ffmpeg/" /
 COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/aws-cli/" /
-COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/sam-cli/" /
 COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/mise/" /
 COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/claude/" /
 COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/rest/" /
