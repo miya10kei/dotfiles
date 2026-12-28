@@ -55,6 +55,8 @@ ARG GID
 ARG GNAME
 ARG UID
 ARG UNAME
+# 値を変えると、以降のRUNをキャッシュを使わずに実行し、latest指定のツールとmise本体を更新する（build-dev-envが毎回変える）
+ARG MISE_REFRESH
 
 RUN curl -fsSL https://mise.run | sh
 ENV PATH="${HOME}/.local/bin:${PATH}"
@@ -151,7 +153,7 @@ RUN groupadd docker --gid "${DKID}" \
 USER ${UNAME}
 ENV  HOME="/home/${UNAME}"
 
-# --linkは、前のレイヤーが変わっても後のレイヤーを使い回せるようにする。/etc/passwdを読めず名前を解決できないため、数値で指定する
+# --linkを付けると、前のレイヤーが変わっても、中身が同じ後のレイヤーを使い回せる。/etc/passwdを読めず名前を解決できないため、数値で指定する
 COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/java/" /
 COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/ffmpeg/" /
 COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/aws-cli/" /

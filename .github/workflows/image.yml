@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # TEMP
+          fetch-depth: 0
 
       # イメージは数GBになるため、ランナーに入っている使わないツールを消して空きを作る
       - name: Free disk space
@@ -79,29 +79,7 @@ jobs:
           fi
 
       # 一時的な計測用（マージ前に消す）
-      - name: TEMP compare with main
+      - name: TEMP measure rebuild
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          b() { local d=$1 t=$2; shift 2; docker build "$@" --build-arg DKID=999 --build-arg GID=1000 --build-arg GNAME=dev --build-arg UID=1000 --build-arg UNAME=dev --secret id=GITHUB_TOKEN,env=GITHUB_TOKEN --progress plain --tag "$t" "$d" > "/tmp/$t.log" 2>&1 || { tail -50 "/tmp/$t.log"; exit 1; }; }
-          l() { docker run --rm --user root "$1" find / -xdev \( -path /proc -o -path /sys -o -path /dev \) -prune -o -printf '%y %m %u:%g %s %p -> %l\n' | sort -k5 > "/tmp/$1.lst"; }
-          s() { echo "== $1"; grep -E '^#[0-9]+ (\[|DONE|CACHED|exporting layers)' "/tmp/$1.log" | cut -c1-110 | uniq; }
-          git worktree add /tmp/main origin/main
-          docker tag devenv:ci new
-          for r in 1 2; do
-            docker builder prune -af > /dev/null; T=$SECONDS; b /tmp/main "main$r"; echo "TIME main$r $((SECONDS-T))"
-            docker builder prune -af > /dev/null; T=$SECONDS; b . "new$r"; echo "TIME new$r $((SECONDS-T))"
-          done
-          s main1; s new1
-          docker images
-          l main1; l new1
-          wc -l /tmp/*.lst
-          echo "== DIFF main1 new1"; diff /tmp/main1.lst /tmp/new1.lst | head -150 || true
-          docker history --format '{{.Size}} {{.CreatedBy}}' new1 | cut -c1-150
-          docker history --format '{{.Size}} {{.CreatedBy}}' main1 | cut -c1-150
-          echo "== hardlinks"; docker run --rm main1 find /home -type f -links +1 | head
-          docker run --rm main1 bash -c 'cd; du -xsm .local/bin/* .local/share/* .local/share/mise/installs/* | sort -rn | head -30'
-          T=$SECONDS; b . again --no-cache-filter mise; echo "TIME again $((SECONDS-T))"; s again
-          T=$SECONDS; b /tmp/main againmain --no-cache-filter mise; echo "TIME againmain $((SECONDS-T))"; s againmain
-          docker images; docker system df
-          docker run --rm new1 bash -c 'export PATH="$HOME/.local/share/mise/shims:$PATH"; for c in "java -version" "ffmpeg -version" "aws --version" "sam --version" "mise --version" "claude --version" "node --version" "python --version" "nvim --version" "twilio --version" "tbls version"; do echo "--$c"; $c 2>&1 | head -2; done; ls -ld /home ~ ~/.local ~/.local/share ~/.local/share/mise/installs; ls ~/.local/share/nvim/site/parser | wc -l'
+        run: bash .github/tmp-measure.sh
