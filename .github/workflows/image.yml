@@ -54,12 +54,9 @@ jobs:
 
       # UIDなどは、多くのLinuxホストと同じ1000で試す（ベースイメージのubuntuユーザーと衝突しないかも確かめる）
       - name: Build image
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          # 一時的な確認用（マージ前に戻す）: トークンなしで、API の消費回数も見る
-          echo "token: ${GITHUB_TOKEN:-none}"
-          rate() { curl -s https://api.github.com/rate_limit | jq -c .resources.core; }
-          rate
-          trap rate EXIT
           docker build \
             --build-arg DKID=999 \
             --build-arg GID=1000 \
