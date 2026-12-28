@@ -31,37 +31,17 @@ RUN if id ubuntu > /dev/null 2>&1; then userdel --remove ubuntu 2> /dev/null; fi
 # ------------------------------------------------------------------------------------------------------------------------
 FROM base AS builder
 ARG UNAME
+# ツールはビルド済みの配布物を入れるため、コンパイラーはnvimのtree-sitterパーサーを作るCだけでよい
 # hadolint ignore=DL3008
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update \
     && apt-get install -y --no-install-recommends \
-        build-essential \
         ca-certificates \
-        cmake \
         curl \
-        gettext \
+        gcc \
         git \
-        libbz2-dev \
-        libdb-dev \
-        libffi-dev \
-        libgdbm-dev \
-        libgmp-dev \
-        liblzma-dev \
-        libncurses-dev \
-        libreadline-dev  \
-        libsqlite3-dev \
-        libssl-dev \
-        libtool-bin \
-        ninja-build \
-        pkg-config \
-        python3 \
-        sudo \
-        unzip \
-        upx \
-        uuid-dev \
-        xz-utils \
-        zlib1g-dev
+        libc6-dev
 USER ${UNAME}
 ENV HOME=/home/${UNAME}
 WORKDIR ${HOME}
@@ -99,9 +79,25 @@ RUN --mount=type=cache,target=/home/${UNAME}/.cache,uid=${UID},gid=${GID} \
     eval "$(mise activate bash)" \
     && mise run setup-nvim
 
-RUN mise run slim \
-    && mkdir -p "${HOME}/out${HOME}" \
-    && mv "${HOME}/.local" "${HOME}/.config" "${HOME}/out${HOME}/"
+RUN mise run slim
+
+# 大きいツールは out/<名前> に分け、最終ステージで別々のレイヤーにする。変わっていないツールのレイヤーは、再ビルドしても使い回される
+# ツールを外しても最終ステージのCOPYが失敗しないよう、なければ空のディレクトリにする
+RUN split() { \
+        mkdir -p "out/$1${HOME}"; \
+        if [ -e "$2" ]; then \
+            mkdir -p "out/$1${HOME}/$(dirname "$2")" \
+            && mv "$2" "out/$1${HOME}/$2"; \
+        fi; \
+    } \
+    && split java .local/share/mise/installs/java \
+    && split ffmpeg .local/share/mise/installs/ffmpeg \
+    && split aws-cli .local/share/mise/installs/aqua-aws-aws-cli \
+    && split sam-cli .local/share/mise/installs/pipx-aws-sam-cli \
+    && split mise .local/bin/mise \
+    && split claude .local/share/claude \
+    && split rest .local \
+    && split rest .config
 
 
 # ------------------------------------------------------------------------------------------------------------------------
@@ -155,7 +151,14 @@ RUN groupadd docker --gid "${DKID}" \
 USER ${UNAME}
 ENV  HOME="/home/${UNAME}"
 
-COPY --from=mise --chown="${UNAME}:${GNAME}" "${HOME}/out/" /
+# --linkは、前のレイヤーが変わっても後のレイヤーを使い回せるようにする。/etc/passwdを読めず名前を解決できないため、数値で指定する
+COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/java/" /
+COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/ffmpeg/" /
+COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/aws-cli/" /
+COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/sam-cli/" /
+COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/mise/" /
+COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/claude/" /
+COPY --link --from=mise --chown="${UID}:${GID}" "${HOME}/out/rest/" /
 
 ENV PATH="${HOME}/.local/bin:${PATH}"
 ENV MISE_DATA_DIR="${HOME}/.local/share/mise"
