@@ -94,13 +94,9 @@ uv_venv_auto = true
 description = "Install Claude Code CLI"
 run         = "curl -fsSL https://claude.ai/install.sh | bash"
 
-[tasks.install-gh-extensions]
-description = "Install GitHub CLI extensions"
-run         = "gh extension install dlvhdr/gh-dash"
-
 [tasks.install-bins]
 description = "Install all script-based tools"
-depends     = ["install-claude-code", "install-gh-extensions", "install-session-manager"]
+depends     = ["install-claude-code", "install-session-manager"]
 
 [tasks.install-plugins]
 description = "Install neovim plugins via lazy.nvim"
@@ -134,4 +130,7 @@ rm -rf \
 rm -rf "$INSTALLS"/ffmpeg/*/{include,lib/dri,lib/openvino-*,lib/*.a,share/gir-1.0,share/locale}
 # docker/cliは静的バンドル一式（dockerd・containerdなど）で入る。コンテナはホストのdocker.sockを使うため、dockerだけ残す
 rm -f "$INSTALLS"/aqua-docker-cli/*/docker/{dockerd,containerd,containerd-shim-runc-v2,ctr,docker-init,docker-proxy,runc}
+# tree-sitterはnvimのパーサーを作るときだけ使う。完成したイメージにはCコンパイラーがなくパーサーを作れないため、作り終えたら消す
+# （ファイル名は tree-sitter-linux-x64 のようにアーキで変わる。ディレクトリは、消すとmiseが未インストールと判定するため残す）
+rm -f "$INSTALLS"/tree-sitter/*/tree-sitter*
 '''
