@@ -127,7 +127,6 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     apt-get update \
     && apt-get install -y --no-install-recommends \
         bsdmainutils \
-        bubblewrap \
         ca-certificates \
         curl \
         dnsutils \
@@ -141,7 +140,6 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         postgresql-client \
         pulseaudio-utils \
         redis-tools \
-        socat \
         sudo \
         tzdata \
         unzip \

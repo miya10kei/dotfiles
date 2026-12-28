@@ -17,7 +17,6 @@ tree-sitter = "latest"
 ffmpeg      = "latest"
 
 # aqua packages
-"aqua:ajeetdsouza/zoxide"     = "latest"
 "aqua:astral-sh/uv"           = "latest"
 "aqua:aws/aws-cli"            = "latest"
 "aqua:BurntSushi/ripgrep"     = "latest"
@@ -29,7 +28,6 @@ ffmpeg      = "latest"
 "aqua:docker/compose"         = "latest"
 "aqua:evilmartians/lefthook"  = "latest"
 "aqua:gitleaks/gitleaks"      = "latest"
-"aqua:jesseduffield/lazygit"  = "latest"
 "aqua:jqlang/jq"              = "latest"
 "aqua:junegunn/fzf"           = "latest"
 "aqua:rhysd/actionlint"       = "latest"
@@ -38,7 +36,6 @@ ffmpeg      = "latest"
 "aqua:sharkdp/fd"             = "latest"
 "aqua:starship/starship"      = "latest"
 "aqua:suzuki-shunsuke/pinact" = "latest"
-"aqua:vi/websocat"            = "latest"
 "aqua:wagoodman/dive"         = "latest"
 "aqua:x-motemen/ghq"          = "latest"
 
@@ -53,7 +50,6 @@ ffmpeg      = "latest"
 
 # npm packages
 "npm:@playwright/cli" = "latest"
-"npm:pnpm"            = "latest"
 # @twilio/cli-core 9.0.0 だけ trusted publisher で公開され、9.0.1 以降はトークン公開に戻ったため no-downgrade に掛かる (provenance は twilio/twilio-cli-core の main で確認済み)
 # 除外は twilio-cli 7.3.0 が依存する版に限定している。twilio-cli が新しい cli-core に上がったら除外する版も更新する
 # (更新しないと mise install が失敗し、イメージのビルドが止まる)
@@ -73,7 +69,6 @@ ffmpeg      = "latest"
 
 # pipx packages
 "pipx:aws-sam-cli" = "latest"
-"pipx:pgcli"       = "latest"
 "pipx:yamllint"    = "latest"
 
 [settings]
