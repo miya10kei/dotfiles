@@ -80,11 +80,9 @@ fi
 # タスク。run はTeraテンプレートとして展開されるため、`{#` や `{{` を含むシェル記法は使わない
 
 [tasks.build-dev-env]
-description = "開発コンテナのイメージをビルドする（GITHUB_TOKENが必要）"
+description = "開発コンテナのイメージをビルドする（GITHUB_TOKENは任意。GitHubの回数制限で失敗するときに渡す）"
 run = """
 set -eu
-if [ -z "${GITHUB_TOKEN:-}" ]; then echo "ERROR: GITHUB_TOKEN is not set. Run: export GITHUB_TOKEN" >&2; exit 1; fi
-echo "GITHUB_TOKEN length: $(printf '%s' "$GITHUB_TOKEN" | wc -c | tr -d ' ')"
 user_name=$(id -un)
 user_id=$(id -u)
 case "$(uname -s)" in
