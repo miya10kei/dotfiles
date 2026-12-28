@@ -30,7 +30,6 @@ task.run_auto_install = false
 "~/.gitattributes"              = { mode = "absent" }
 "~/.gitconfig"                  = { source = ".gitconfig" }
 "~/.gnupg"                      = { source = "data-volume/gpg" }
-"~/.local/share/zoxide"         = { source = "data-volume/zoxide" }
 "~/.markdownlint.jsonc"         = { source = ".markdownlint.jsonc" }
 "~/.markdownlintrc"             = { mode = "absent" }
 "~/.password-store"             = { source = "data-volume/pass" }
@@ -46,7 +45,7 @@ set -eu
 dotdir="{{ config_root }}"
 
 # miseはsourceが1つでも欠けると何も配置しないため、永続化用のdata-volumeを先に用意する
-mkdir -p "$dotdir/data-volume/gh" "$dotdir/data-volume/pass" "$dotdir/data-volume/zoxide" "$dotdir/data-volume/zsh-history"
+mkdir -p "$dotdir/data-volume/gh" "$dotdir/data-volume/pass" "$dotdir/data-volume/zsh-history"
 mkdir -p -m 700 "$dotdir/data-volume/eas-cli" "$dotdir/data-volume/expo" "$dotdir/data-volume/gpg"
 touch "$dotdir/data-volume/zsh-history/.zsh_history"
 
