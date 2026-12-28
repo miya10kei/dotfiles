@@ -20,6 +20,7 @@ ffmpeg      = "latest"
 "aqua:astral-sh/uv"           = "latest"
 "aqua:aws/aws-cli"            = "latest"
 "aqua:BurntSushi/ripgrep"     = "latest"
+"aqua:ByteNess/aws-vault"     = "latest"
 "aqua:charmbracelet/gum"      = "latest"
 "aqua:cli/cli"                = "latest"
 "aqua:dandavison/delta"       = "latest"
@@ -40,9 +41,8 @@ ffmpeg      = "latest"
 "aqua:x-motemen/ghq"          = "latest"
 
 # github releases
-"github:99designs/aws-vault" = "latest"
-"github:eza-community/eza"   = "latest"
-"github:k1LoW/tbls"          = "latest"
+"github:eza-community/eza" = "latest"
+"github:k1LoW/tbls"        = "latest"
 # 自作のツールなので、公開直後から入れられるように7日制限から外す（外さないと、7日以上経った版がない間は mise install が失敗し、イメージのビルドが止まる）
 "github:miya10kei/mkccstatus" = { version = "latest", minimum_release_age = "0d" }
 "github:miya10kei/mktop"      = { version = "latest", minimum_release_age = "0d" }
@@ -64,6 +64,7 @@ ffmpeg      = "latest"
 "aqua:koalaman/shellcheck"  = "latest"
 "aqua:pinterest/ktlint"     = "latest"
 "aqua:tamasfe/taplo"        = "latest"
+"aqua:zizmorcore/zizmor"    = "latest"
 "npm:markdownlint-cli2"     = "latest"
 "npm:prettier"              = "latest"
 
