@@ -48,7 +48,6 @@
       "Bash(cargo test *)",
       "Bash(cargo tree *)",
       "Bash(cargo update *)",
-      "Bash(coderabbit *)",
       "Bash(curl *)",
       "Bash(date *)",
       "Bash(dig *)",
@@ -266,7 +265,6 @@
     "context7@anthropic-plugin-directory": true,
     "code-simplifier@anthropic-plugin-directory": true,
     "pr-review-toolkit@anthropic-plugin-directory": true,
-    "coderabbit@anthropic-plugin-directory": true,
     "skill-creator@anthropic-plugin-directory": true,
     "claude-md-management@anthropic-plugin-directory": true,
     "claude-security@anthropic-plugin-directory": true
