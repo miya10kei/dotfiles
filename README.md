@@ -75,6 +75,45 @@ mise -C ~/.dotfiles run playwright-browser stop    # コンテナごと消える
     PW_TEST_CONNECT_WS_ENDPOINT = "ws://127.0.0.1:9223/"
     ```
 
+## 音声の再生
+
+開発コンテナの `paplay` で、手元のPC（MacかWindows）から音を鳴らす。wav・flac・oggなどを再生できる。
+
+```bash
+paplay sound.wav
+```
+
+接続先は `.zshrc` の `PULSE_SERVER` に並べてあり、SSH元、WindowsのWSLg、Macのホストの順に試して、最初に繋がったPCで鳴る。設定を反映するには、`lde` でコンテナを作り直す。
+
+### 手元のPCの準備
+
+- Mac: `brew install pulseaudio` で入れ、新しいシェルを開く（`.zshrc` がサーバーを起動する）。以前の設定で起動したサーバーが残っているときは、先に `pulseaudio --kill` を実行する
+- Windows: WSL2に内蔵のWSLgが音を鳴らすため、追加のインストールは要らない。`lde` も次のSSH接続も、PowerShellではなくWSLの中で実行する
+
+### SSH先のコンテナの音を鳴らす
+
+SSH元（MacかWSL）の `~/.ssh/config` に、SSH先の14713番を手元のサーバーへ転送する設定を足す。`<host>` はSSH先の名前に置き換える。
+
+```text
+# Macの場合
+Host <host>
+    RemoteForward 127.0.0.1:14713 127.0.0.1:4713
+
+# WSLの場合
+Host <host>
+    RemoteForward 127.0.0.1:14713 /mnt/wslg/PulseServer
+```
+
+Macのサーバーはcookieで認証するため、SSH先にも同じcookieを一度だけコピーする。WSLgは認証なしなので要らない。
+
+```bash
+ssh <host> 'mkdir -p -m 700 ~/.config/pulse'
+scp -p ~/.config/pulse/cookie <host>:.config/pulse/cookie
+```
+
+- 接続中は、cookieを読めるSSH先のプロセス（WSLgの場合はSSH先のすべてのユーザー）が、手元のPCで音を鳴らせるほか、マイクの音も録れる。信頼できるホストにだけ設定する
+- `Connection refused` は、どこにも繋がらないことを示す（転送が効いていないか、手元のサーバーが動いていない）。`Connection terminated` は、転送は効いているが、SSH元のサーバーが動いていない。`Access denied` は、cookieが一致していない
+
 ## macOSホストの初期設定
 
 ```bash
