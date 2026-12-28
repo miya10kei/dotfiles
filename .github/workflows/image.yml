@@ -78,13 +78,14 @@ jobs:
           fi
 
       # 一時的な確認用（マージ前に消す）
+      # yamllint disable rule:line-length
       - name: Verify tree-sitter removal
         run: |
           docker image inspect devenv:ci --format 'inspect-size={{.Size}}'
           mkdir -p /tmp/img && docker save devenv:ci | tar -x -C /tmp/img
           for l in $(jq -r '.[0].Layers[]' /tmp/img/manifest.json); do
             echo "layer $l $(stat -Lc %s "/tmp/img/$l")"
-            tar -tvf "/tmp/img/$l" | grep -E 'installs/tree-sitter/|\.wh\.' || true
+            tar -tvf "/tmp/img/$l" | grep -E 'installs/tree-sitter/|gh-dash' || true
           done
           docker run --rm devenv:ci bash -c '
             export PATH="$HOME/.local/share/mise/shims:$PATH"
