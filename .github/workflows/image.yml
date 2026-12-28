@@ -76,3 +76,35 @@ jobs:
             echo "$missing" >&2
             exit 1
           fi
+
+      # 一時的な確認用（マージ前に消す）
+      - name: Verify tree-sitter removal
+        run: |
+          docker image inspect devenv:ci --format 'inspect-size={{.Size}}'
+          mkdir -p /tmp/img && docker save devenv:ci | tar -x -C /tmp/img
+          for l in $(jq -r '.[0].Layers[]' /tmp/img/manifest.json); do
+            echo "layer $l $(stat -Lc %s "/tmp/img/$l")"
+            tar -tvf "/tmp/img/$l" | grep -E 'installs/tree-sitter/|\.wh\.' || true
+          done
+          docker run --rm devenv:ci bash -c '
+            export PATH="$HOME/.local/share/mise/shims:$PATH"
+            ls -laR ~/.local/share/mise/installs/tree-sitter
+            command -v cc gcc clang tree-sitter || echo "no compiler / tree-sitter"
+            cd /tmp
+            printf "def f(x):\n    return x + 1\n" > a.py; printf "const a: number = 1\n" > a.ts; printf "key: 1\n" > a.yaml; printf "x() { echo 1; }\n" > a.sh; printf "# T\n" > a.md; printf "FROM a\n" > Dockerfile; printf "select 1;\n" > a.sql; printf "class A\n" > a.kt
+            cat > /tmp/c.lua <<"LUA"
+          local b = vim.api.nvim_get_current_buf()
+          local h = vim.treesitter.highlighter.active[b]
+          local n = 0
+          if h then
+            local p = vim.treesitter.get_parser(b); p:parse(true)
+            p:for_each_tree(function(t, lt)
+              local q = vim.treesitter.query.get(lt:lang(), "highlights")
+              if q then for _ in q:iter_captures(t:root(), b) do n = n + 1 end end
+            end)
+          end
+          io.write(("%s active=%s captures=%d\n"):format(vim.api.nvim_buf_get_name(b), tostring(h ~= nil), n))
+          LUA
+            nvim=$(ls -d ~/.local/share/mise/installs/neovim/*/bin/nvim | head -1)
+            for f in a.py a.ts a.yaml a.sh a.md Dockerfile a.sql a.kt; do "$nvim" --headless "$f" -c "luafile /tmp/c.lua" -c "qa!" 2>&1; done
+          '
