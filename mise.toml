@@ -16,6 +16,7 @@ task.run_auto_install = false
 "~/.config/git/hooks"           = { source = "config/git/hooks" }
 "~/.config/herdr"               = { source = "config/herdr" }
 "~/.config/mise"                = { source = "config/mise" }
+"~/.config/mkgh"                = { source = "data-volume/mkgh" }
 "~/.config/npm"                 = { source = "config/npm" }
 "~/.config/nvim"                = { source = "config/nvim" }
 "~/.config/pip"                 = { source = "config/pip" }
@@ -45,13 +46,18 @@ set -eu
 dotdir="{{ config_root }}"
 
 # miseはsourceが1つでも欠けると何も配置しないため、永続化用のdata-volumeを先に用意する
-mkdir -p "$dotdir/data-volume/gh" "$dotdir/data-volume/pass" "$dotdir/data-volume/zsh-history"
+mkdir -p "$dotdir/data-volume/gh" "$dotdir/data-volume/mkgh" "$dotdir/data-volume/pass" "$dotdir/data-volume/zsh-history"
 mkdir -p -m 700 "$dotdir/data-volume/eas-cli" "$dotdir/data-volume/expo" "$dotdir/data-volume/gpg"
 touch "$dotdir/data-volume/zsh-history/.zsh_history"
 
 # --forceは配置先の実体をデータごと消すため使わず、置き換えてよい実体（イメージにCOPYされたもの、zshが作った履歴）だけを消す
 if [ -e "$HOME/.config/mise" ] && [ ! -L "$HOME/.config/mise" ]; then rm -rf "$HOME/.config/mise"; fi
 if [ -e "$HOME/.config/nvim" ] && [ ! -L "$HOME/.config/nvim" ]; then rm -rf "$HOME/.config/nvim"; fi
+# mkghに登録したリポジトリは捨てずに引き継ぐ（1行1件で、重複はmkghが読むときに除く）
+if [ -f "$HOME/.config/mkgh/repos" ] && [ ! -L "$HOME/.config/mkgh" ]; then
+    cat "$HOME/.config/mkgh/repos" >> "$dotdir/data-volume/mkgh/repos"
+    rm -rf "$HOME/.config/mkgh"
+fi
 if [ -f "$HOME/.zsh_history" ] && [ ! -L "$HOME/.zsh_history" ]; then rm -f "$HOME/.zsh_history"; fi
 
 # リンク先がmiseのインストール先で決まるため、[dotfiles]では表せない
