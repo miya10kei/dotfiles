@@ -45,6 +45,7 @@ ffmpeg      = "latest"
 "github:k1LoW/tbls"        = "latest"
 # 自作のツールなので、公開直後から入れられるように7日制限から外す（外さないと、7日以上経った版がない間は mise install が失敗し、イメージのビルドが止まる）
 "github:miya10kei/mkccstatus" = { version = "latest", minimum_release_age = "0d" }
+"github:miya10kei/mkgh"       = { version = "latest", minimum_release_age = "0d" }
 "github:miya10kei/mktop"      = { version = "latest", minimum_release_age = "0d" }
 "github:ogulcancelik/herdr"   = "latest"
 
