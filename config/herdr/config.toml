@@ -38,13 +38,6 @@ width   = "60%"
 height  = "60%"
 
 [[keys.command]]
-key     = "ctrl+shift+l"
-type    = "popup"
-command = "~/.config/herdr/scripts/lazygit.sh"
-width   = "90%"
-height  = "90%"
-
-[[keys.command]]
 key         = "ctrl+shift+g"
 type        = "plugin_action"
 command     = "miya10kei.google-calendar.toggle"

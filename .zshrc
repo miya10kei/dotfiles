@@ -198,10 +198,6 @@ function main() {
         source_cached starship '' starship init zsh
     fi
 
-    if builtin command -v zoxide > /dev/null 2>&1; then
-        source_cached zoxide '' zoxide init zsh
-    fi
-
 }
 
 if [ "$ZPROFILE_ENABLED" = true ]; then
