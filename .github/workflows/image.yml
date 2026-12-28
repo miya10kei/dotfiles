@@ -76,3 +76,21 @@ jobs:
             echo "$missing" >&2
             exit 1
           fi
+
+      # 一時的な計測用（mainには入れない）
+      - name: Measure image size
+        run: |
+          docker info --format '{{.Driver}} {{.ServerVersion}}'
+          docker images devenv
+          docker image inspect devenv:ci --format 'inspect-size={{.Size}}'
+          docker history --no-trunc=false --format '{{.Size}}\t{{.CreatedBy}}' devenv:ci
+          docker run --rm --user root devenv:ci bash -c '
+            cd /home/dev
+            echo "TOTAL-MiB $(du -smx / | cut -f1)"; echo "TOTAL-APPARENT-B $(du -sbx / | cut -f1)"
+            echo "== usr etc"; du -smx /usr /var /etc /home/dev | sort -rn
+            echo "== local"; du -m --max-depth=3 .local | sort -rn | head -40
+            echo "== installs"; du -sm .local/share/mise/installs/* | sort -rn
+            echo "== bin"; du -smL .local/bin/* | sort -rn
+            echo "== nvim"; du -sm .local/share/nvim/* .local/share/nvim/lazy/* .local/state/* | sort -rn | head -30
+            echo "== big files"; find .local -type f -size +40M -printf "%s %p\n" | sort -rn
+          '
