@@ -120,6 +120,7 @@ ENV LANGUAGE=$LANG
 ENV LC_ALL=$LANG
 ENV TZ=Asia/Tokyo
 
+# /usr/share/i18nはlocale-genの元データで、ロケールを作った後は使わない
 # hadolint ignore=DL3008
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -132,10 +133,6 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         dnsutils \
         git \
         less \
-        libgmp10 \
-        libicu78 \
-        libmagic1 \
-        libpq5 \
         locales \
         lsof \
         make \
@@ -144,7 +141,6 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         postgresql-client \
         pulseaudio-utils \
         redis-tools \
-        rlwrap \
         socat \
         sudo \
         tzdata \
@@ -152,7 +148,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         wget \
         zip \
         zsh \
-    && locale-gen --purge $LANG
+    && locale-gen --purge $LANG \
+    && rm -rf /usr/share/i18n
 
 RUN groupadd docker --gid "${DKID}" \
     && usermod -aG docker "${UNAME}"
