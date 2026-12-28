@@ -68,6 +68,7 @@ ffmpeg      = "latest"
 "aqua:koalaman/shellcheck"  = "latest"
 "aqua:pinterest/ktlint"     = "latest"
 "aqua:tamasfe/taplo"        = "latest"
+"aqua:zizmorcore/zizmor"    = "latest"
 "npm:markdownlint-cli2"     = "latest"
 "npm:prettier"              = "latest"
 
