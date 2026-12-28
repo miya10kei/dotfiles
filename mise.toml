@@ -40,7 +40,7 @@ task.run_auto_install = false
 
 # symlinkだけでは表せない配置。pre-dotfilesはsymlinkの配置に依存しないため、配置が競合で失敗しても実行される
 [bootstrap.hooks.pre-dotfiles]
-description = "data-volumeの用意、置き換える実体の削除、coderabbit・docker cli-plugins・ghの配置"
+description = "data-volumeの用意、置き換える実体の削除、docker cli-plugins・ghの配置"
 run = '''
 set -eu
 dotdir="{{ config_root }}"
@@ -54,15 +54,6 @@ touch "$dotdir/data-volume/zsh-history/.zsh_history"
 if [ -e "$HOME/.config/mise" ] && [ ! -L "$HOME/.config/mise" ]; then rm -rf "$HOME/.config/mise"; fi
 if [ -e "$HOME/.config/nvim" ] && [ ! -L "$HOME/.config/nvim" ]; then rm -rf "$HOME/.config/nvim"; fi
 if [ -f "$HOME/.zsh_history" ] && [ ! -L "$HOME/.zsh_history" ]; then rm -f "$HOME/.zsh_history"; fi
-
-# CodeRabbit CLIはログディレクトリまでのパスにsymlinkがあると起動しないため、ディレクトリは実体にし、
-# 永続化するファイルだけをdata-volumeへリンクする
-if [ -L "$HOME/.coderabbit" ]; then rm "$HOME/.coderabbit"; fi
-mkdir -p "$HOME/.coderabbit/logs" "$dotdir/data-volume/coderabbit/reviews"
-chmod 700 "$HOME/.coderabbit" "$HOME/.coderabbit/logs"
-for f in auth.json doctor.json rate-limit-cooldown.json stats.json reviews; do
-  ln -fns "$dotdir/data-volume/coderabbit/$f" "$HOME/.coderabbit/$f"
-done
 
 # リンク先がmiseのインストール先で決まるため、[dotfiles]では表せない
 mkdir -p "$HOME/.config/docker/cli-plugins"

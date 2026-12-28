@@ -46,6 +46,4 @@
 	helper = !gh auth git-credential
 [credential "https://gist.github.com"]
 	helper = !gh auth git-credential
-[coderabbit]
-  machineId = cli/0b574cd1beaa428e963b5cdd1b4b76c7
 
