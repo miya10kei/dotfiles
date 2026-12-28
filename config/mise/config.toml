@@ -94,13 +94,9 @@ uv_venv_auto = true
 description = "Install Claude Code CLI"
 run         = "curl -fsSL https://claude.ai/install.sh | bash"
 
-[tasks.install-gh-extensions]
-description = "Install GitHub CLI extensions"
-run         = "gh extension install dlvhdr/gh-dash"
-
 [tasks.install-bins]
 description = "Install all script-based tools"
-depends     = ["install-claude-code", "install-gh-extensions", "install-session-manager"]
+depends     = ["install-claude-code", "install-session-manager"]
 
 [tasks.install-plugins]
 description = "Install neovim plugins via lazy.nvim"
