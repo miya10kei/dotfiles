@@ -357,9 +357,9 @@ const toMinions = (rows: LedgerRow[], now: number): Minion[] => {
   return [...active]
     .filter(([name]) => !reviewers.has(name))
     .map(([name, row]) => {
-      const found = active.get(reviewerOf.get(name) ?? '')
+      const reviewerRow = active.get(reviewerOf.get(name) ?? '')
       // レビュー待ちの確認役はまだ順番待ちなので、本体の状態を出す
-      const reviewer = found?.status === 'レビュー待ち' ? undefined : found
+      const reviewer = reviewerRow?.status === 'レビュー待ち' ? undefined : reviewerRow
       const current = reviewer ?? row
       const status = current.status ?? '?'
 

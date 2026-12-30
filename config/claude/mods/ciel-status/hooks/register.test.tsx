@@ -448,10 +448,10 @@ test('the pane lists two lines per minion in status order', async ($, on) => {
   await ui.unmount()
 })
 
-for (const { status, mark } of [
-  { status: '作業中', mark: '▸' },
-  { status: '回答待ち', mark: '●' },
-]) {
+for (const [status, mark] of [
+  ['作業中', '▸'],
+  ['回答待ち', '●'],
+] as const) {
   test(`a reviewer in レビュー待ち is ignored and the minion shows its own ${status}`, async ($, on) => {
     stubEnv(on)
     const ledger = [
@@ -473,7 +473,7 @@ for (const { status, mark } of [
   })
 }
 
-test('a minion without a request has no second line',async ($, on) => {
+test('a minion without a request has no second line', async ($, on) => {
   stubEnv(on)
   on('fs.read', (_, e) => ({
     value: JSON.stringify(e.path.endsWith('ledger.json') ? [{ minion: 'bare', status: '作業中' }] : []),
