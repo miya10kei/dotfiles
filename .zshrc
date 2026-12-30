@@ -173,6 +173,11 @@ function main() {
         source_cached mise-completion '' mise completion zsh
     fi
 
+    if builtin command -v mkgh > /dev/null 2>&1; then
+        # 0.4.0より古いmkghにはcompletionがないため、エラーを出さずに読み飛ばす
+        source_cached mkgh-completion '' mkgh completion zsh 2> /dev/null
+    fi
+
     if builtin command -v sheldon > /dev/null 2>&1; then
         source_cached sheldon "$HOME/.config/sheldon/plugins.toml $HOME/.local/share/sheldon/plugins.lock" sheldon source
     fi
