@@ -46,6 +46,8 @@ description = "toggle calendar pane"
 [theme.custom]
 # フォーカス中のペインの枠を、既定の青より見分けやすいオレンジにする
 accent = "#fab387"
+# 非フォーカスのペインの枠を、既定の灰色(#6c7086)より明るくする。サイドバーなどの補助的な文字にも使われる
+overlay0 = "#9399b2"
 
 [ui]
 sidebar_width = 36
