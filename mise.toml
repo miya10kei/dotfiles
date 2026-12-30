@@ -17,6 +17,7 @@ task.run_auto_install = false
 "~/.config/herdr"               = { source = "config/herdr" }
 "~/.config/mise"                = { source = "config/mise" }
 "~/.config/mkgh"                = { source = "data-volume/mkgh" }
+"~/.config/mkjira"              = { source = "data-volume/mkjira/config" }
 "~/.config/npm"                 = { source = "config/npm" }
 "~/.config/nvim"                = { source = "config/nvim" }
 "~/.config/pip"                 = { source = "config/pip" }
@@ -31,6 +32,7 @@ task.run_auto_install = false
 "~/.gitattributes"              = { mode = "absent" }
 "~/.gitconfig"                  = { source = ".gitconfig" }
 "~/.gnupg"                      = { source = "data-volume/gpg" }
+"~/.local/state/mkjira"         = { source = "data-volume/mkjira/state" }
 "~/.markdownlint.jsonc"         = { source = ".markdownlint.jsonc" }
 "~/.markdownlintrc"             = { mode = "absent" }
 "~/.password-store"             = { source = "data-volume/pass" }
@@ -48,6 +50,7 @@ dotdir="{{ config_root }}"
 # miseはsourceが1つでも欠けると何も配置しないため、永続化用のdata-volumeを先に用意する
 mkdir -p "$dotdir/data-volume/gh" "$dotdir/data-volume/mkgh" "$dotdir/data-volume/pass" "$dotdir/data-volume/zsh-history"
 mkdir -p -m 700 "$dotdir/data-volume/eas-cli" "$dotdir/data-volume/expo" "$dotdir/data-volume/gpg"
+mkdir -p -m 700 "$dotdir/data-volume/mkjira" "$dotdir/data-volume/mkjira/config" "$dotdir/data-volume/mkjira/state"
 touch "$dotdir/data-volume/zsh-history/.zsh_history"
 
 # --forceは配置先の実体をデータごと消すため使わず、置き換えてよい実体（イメージにCOPYされたもの、zshが作った履歴）だけを消す
@@ -58,6 +61,14 @@ if [ -f "$HOME/.config/mkgh/repos" ] && [ ! -L "$HOME/.config/mkgh" ]; then
     cat "$HOME/.config/mkgh/repos" >> "$dotdir/data-volume/mkgh/repos"
     rm -rf "$HOME/.config/mkgh"
 fi
+# mkjiraの設定と保存したタブを引き継ぐ。永続化した側に既にデータがあればそちらを使い、実体は .bak に退避する
+for pair in ".config/mkjira:config" ".local/state/mkjira:state"; do
+    target="$HOME/${pair%%:*}"
+    volume="$dotdir/data-volume/mkjira/${pair#*:}"
+    if [ -d "$target" ] && [ ! -L "$target" ]; then
+        if rmdir "$volume" 2> /dev/null; then mv "$target" "$volume"; else mv "$target" "$target.bak.$(date +%s)"; fi
+    fi
+done
 if [ -f "$HOME/.zsh_history" ] && [ ! -L "$HOME/.zsh_history" ]; then rm -f "$HOME/.zsh_history"; fi
 
 # リンク先がmiseのインストール先で決まるため、[dotfiles]では表せない
