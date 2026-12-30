@@ -172,6 +172,9 @@ function main() {
     if builtin command -v mise > /dev/null 2>&1; then
         source_cached mise-completion '' mise completion zsh
     fi
+    if builtin command -v mkccstatus > /dev/null 2>&1; then
+        source_cached mkccstatus-completion '' mkccstatus completion zsh
+    fi
 
     if builtin command -v sheldon > /dev/null 2>&1; then
         source_cached sheldon "$HOME/.config/sheldon/plugins.toml $HOME/.local/share/sheldon/plugins.lock" sheldon source
