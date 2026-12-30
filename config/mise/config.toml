@@ -83,6 +83,9 @@ idiomatic_version_file_enable_tools = ["java", "node", "python", "rust", "terraf
 minimum_release_age    = "7d"
 not_found_auto_install = false
 trusted_config_paths   = ["~/dev/ghq/github.com/miya10kei", "~/dev/ghq/github.com/nealle"]
+# miseはGitHubのリリースを共有キャッシュ（mise-versions）から先に読むため、公開直後は1つ前の版がlatestになり、mise upgradeの対象にならない
+# 自作のツールはGitHubから直接読み、公開してすぐ上げられるようにする
+versions_host_exclude = ["miya10kei/*"]
 
 [settings.hook_env]
 chpwd_only = true
