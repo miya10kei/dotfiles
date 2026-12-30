@@ -56,7 +56,7 @@ mise -C ~/.dotfiles run playwright-browser stop    # コンテナごと消える
 - イメージの版は `PLAYWRIGHT_IMAGE`、開発コンテナの名前（既定は `dev-env`）は `PLAYWRIGHT_DEV_CONTAINER`、CDPのポート（既定は `9222`）は `PLAYWRIGHT_CDP_PORT`、run-serverのポート（既定は `9223`）は `PLAYWRIGHT_SERVER_PORT` で変える。`PLAYWRIGHT_IMAGE` は、タグが `vX.Y.Z` で始まるイメージを指定する（digest指定は使えない）
 - CDPのポートを変えるときは、リポジトリ直下の `Dockerfile` の `PLAYWRIGHT_CDP_PORT` を書き換える（`PLAYWRIGHT_MCP_CDP_ENDPOINT` と、タスクが使うポートはこの値から決まる）。あわせて `config/playwright/cli.config.json` の `cdpEndpoint`（JSONのため値を直書きしている）も直す。環境変数がないときにタスクが使う既定値は `mise.toml` の `port=` にある。環境変数が設定されていればそちらが優先され、このファイルは環境変数がないときだけ使われる
 - 初回の `start` は、公式イメージに同じ版の `playwright-core` を足したイメージ（`config/playwright/Dockerfile`）をビルドする。版と `config/playwright/Dockerfile` が同じなら、2回目以降はビルドもダウンロードもしない
-- イメージの版を上げるときは、`mise.toml` の `playwright-browser` の `base_image` の既定値を書き換え、`stop` してから `start` する（run-serverの版はタグから決まる）。このREADMEに直接書いている版（`1.65`）も直し、接続するリポジトリのPlaywrightのマイナー版をそろえる。動いているコンテナは版が変わっても作り直されない（版が違うと警告が出る）。公開から7日未満の版はビルドが失敗する。使わなくなった `dotfiles-playwright:*` のイメージは `docker image rm` で消す
+- イメージの版を上げるときは、`mise.toml` の `playwright-browser` の `base_image` の既定値を書き換え、`stop` してから `start` する（run-serverの版はタグから決まる）。このREADMEに直接書いている版（`1.66`）も直し、接続するリポジトリのPlaywrightのマイナー版をそろえる。動いているコンテナは版が変わっても作り直されない（版が違うと警告が出る）。公開から7日未満の版はビルドが失敗する。使わなくなった `dotfiles-playwright:*` のイメージは `docker image rm` で消す
 - 接続先は、playwright-cliが読む環境変数（リポジトリ直下の `Dockerfile` の `PLAYWRIGHT_MCP_CDP_ENDPOINT`・`PLAYWRIGHT_MCP_ISOLATED`）と、`~/.playwright/cli.config.json`（`config/playwright/` から配置）で決める。`isolated` により、セッションごとにタブとCookieが分かれる
 - コンテナが動いていないときは、手元でブラウザを起動せず `ECONNREFUSED` で失敗する
 - リポジトリ直下の `Dockerfile` の `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` は開発コンテナ全体に効く。他のプロジェクトでPlaywrightのテストを手元のブラウザで走らせると、ブラウザがなく失敗する。その場合は、実行時に `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD= npx playwright install chromium` でブラウザを入れる
@@ -66,7 +66,7 @@ mise -C ~/.dotfiles run playwright-browser stop    # コンテナごと消える
 
 環境変数 `PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:9223/` を付けると、テストランナーはコンテナのブラウザを使う。テストが起動するサーバーには `localhost` のまま届く。`chromium.launch()` を直接呼ぶコードは、この環境変数を使わず手元でブラウザを起動する。
 
-- テスト側のPlaywrightは、コンテナと同じ 1.65 系でなければならない。メジャーかマイナーが違うと `428 Precondition Required`（`Playwright version mismatch`）で接続に失敗する。このため開発コンテナ全体には設定せず、版が合うリポジトリにだけ設定する
+- テスト側のPlaywrightは、コンテナと同じ 1.66 系でなければならない。メジャーかマイナーが違うと `428 Precondition Required`（`Playwright version mismatch`）で接続に失敗する。このため開発コンテナ全体には設定せず、版が合うリポジトリにだけ設定する
 - 設定するリポジトリには、追跡しない `mise.local.toml` をルートに置き、コミットに混ざらないように `.git/info/exclude` にファイル名を足す。run-serverのポートを変えたときは、このファイルの値も直す。miseは親ディレクトリの設定も読むため、`.claude/worktrees/` の下のworktreeにも効く。`mise run` と、miseを有効にしたシェルに反映される
 
     ```toml

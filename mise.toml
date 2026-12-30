@@ -197,7 +197,7 @@ usage = 'arg "<action>" help="start | stop | status" { choices "start" "stop" "s
 run = '''
 set -eu
 name=playwright
-base_image="${PLAYWRIGHT_IMAGE:-mcr.microsoft.com/playwright:v1.65.2-noble}"
+base_image="${PLAYWRIGHT_IMAGE:-mcr.microsoft.com/playwright:v1.66.1-noble}"
 dockerfile=config/playwright/Dockerfile
 dev_container="${PLAYWRIGHT_DEV_CONTAINER:-dev-env}"
 # Dockerfileの PLAYWRIGHT_CDP_PORT（PLAYWRIGHT_MCP_CDP_ENDPOINT もこの値から作る）と同じ値を使う
