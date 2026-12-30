@@ -25,7 +25,7 @@ const LEDGER = [
   { minion: 'ci', status: 'CI待ち', request: 'wait ci', repo: 'github.com/o/homelab', updated: before(24 * 60 - 1) },
   { minion: 'x'.repeat(26), status: '作業中', request: 'long', repo: 'github.com/o/kurino', pr: 'https://github.com/o/kurino/pull/12', updated: before(60) },
   { minion: `${'x'.repeat(25)}-review`, status: '回答待ち', updated: before(59) },
-  { minion: 'busy', status: '作業中', request: 'build', repo: 'github.com/o/dotfiles', updated: before(500) },
+  { minion: 'busy', status: 'レビュー待ち', request: 'build', repo: 'github.com/o/dotfiles', updated: before(500) },
   { minion: 'busy-review', status: '作業中', updated: before(3) },
   { minion: 'done', status: '完了', repo: 'github.com/o/ciel' },
 ]
