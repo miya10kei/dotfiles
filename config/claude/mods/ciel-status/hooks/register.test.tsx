@@ -25,7 +25,8 @@ const LEDGER = [
   { minion: 'ci', status: 'CI待ち', request: 'wait ci', repo: 'github.com/o/homelab', updated: before(24 * 60 - 1) },
   { minion: 'x'.repeat(26), status: '作業中', request: 'long', repo: 'github.com/o/kurino', pr: 'https://github.com/o/kurino/pull/12', updated: before(60) },
   { minion: `${'x'.repeat(25)}-review`, status: '回答待ち', updated: before(59) },
-  { minion: 'busy', status: '作業中', request: 'build', repo: 'github.com/o/dotfiles', updated: before(500) },
+  // 本体がレビュー待ちでも、確認役が作業中なら「レビュー中」と確認役の経過時間を出す
+  { minion: 'busy', status: 'レビュー待ち', request: 'build', repo: 'github.com/o/dotfiles', updated: before(500) },
   { minion: 'busy-review', status: '作業中', updated: before(3) },
   { minion: 'done', status: '完了', repo: 'github.com/o/ciel' },
 ]
@@ -447,6 +448,31 @@ test('the pane lists two lines per minion in status order', async ($, on) => {
   expect(boxes.find(b => b.text === 'dotfiles')?.props.flexShrink).toBe(1)
   await ui.unmount()
 })
+
+for (const [status, mark] of [
+  ['作業中', '▸'],
+  ['回答待ち', '●'],
+] as const) {
+  test(`a reviewer in レビュー待ち is ignored and the minion shows its own ${status}`, async ($, on) => {
+    stubEnv(on)
+    const ledger = [
+      { minion: 'a', status, updated: before(500) },
+      { minion: 'a-review', status: 'レビュー待ち', updated: before(3) },
+    ]
+    on('fs.read', (_, e) => ({ value: JSON.stringify(e.path.endsWith('ledger.json') ? ledger : []) }))
+    on('command.register', () => ({ value: { command: 'ciel' } }))
+    on('session.start', (_, e) => ({ cwd: e.cwd }))
+    const clock = mock.clock(on, { now: NOW })
+
+    await $.session.start(CIEL)
+    const ui = await $.ui.mount(PANE)
+    await clock.advance(5000)
+    const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
+
+    expect(texts.slice(texts.indexOf('配下 1') + 1).filter(t => t !== '')).toEqual([`${mark} a`, '8時間'])
+    await ui.unmount()
+  })
+}
 
 test('a minion without a request has no second line', async ($, on) => {
   stubEnv(on)
