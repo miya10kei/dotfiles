@@ -74,6 +74,35 @@ mise -C ~/.dotfiles run playwright-browser stop    # コンテナごと消える
     PW_TEST_CONNECT_WS_ENDPOINT = "ws://127.0.0.1:9223/"
     ```
 
+## 手元のブラウザで開く
+
+コンテナの中で `xdg-open <URL>` を実行すると、手元のPCのブラウザで開く。mkghのブラウザ表示、`aws sso login`、aws-vaultのSSOもこれを使う。送るのは `http`・`https` のURLだけ。手元のPCで受け手を動かし、`127.0.0.1:14714` で待ち受ける。
+
+```bash
+# macOS: openerを入れて常駐させる
+brew install superbrothers/opener/opener
+mkdir -p ~/.config/opener
+ln -s ~/.dotfiles/config/opener/config.yaml ~/.config/opener/config.yaml
+brew services start opener
+```
+
+```powershell
+# Windows: openerが対応していないため、自作の受け手を動かす（ウィンドウを開いている間だけ動く）
+curl.exe -fsSLo opener.ps1 https://raw.githubusercontent.com/miya10kei/dotfiles/main/config/opener/opener.ps1
+powershell -ExecutionPolicy Bypass -File opener.ps1
+```
+
+SSH先のコンテナから使うときは、手元のPCの `~/.ssh/config` に次を足して接続し直す。手元のPCでコンテナを動かすときは要らない（`host.docker.internal` へ直接つなぐ）。
+
+```text
+Host <SSH先>
+  RemoteForward 14714 127.0.0.1:14714
+```
+
+- `aws sso login` には `--use-device-code` を付ける。付けないと、認証後にブラウザが `127.0.0.1` へ戻る方式になり、コンテナに届かない
+- macOSのopenerは、届いた文字列の種類を確かめずに `open` へ渡す。`14714` につなげるプロセスは、URL以外（ファイルやアプリ）も開ける。Windowsの受け手は `http`・`https` 以外を断る
+- 受け手に届かないときは、`xdg-open` がURLを表示して失敗する。そのURLを手で開く
+
 ## macOSホストの初期設定
 
 ```bash
