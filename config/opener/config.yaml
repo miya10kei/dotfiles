@@ -1,0 +1,3 @@
+# macOSで動かすopenerの設定。ポートは xdg-open.sh と同じ値にする
+address: 127.0.0.1:14714
+network: tcp

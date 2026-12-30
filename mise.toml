@@ -32,6 +32,7 @@ task.run_auto_install = false
 "~/.gitattributes"              = { mode = "absent" }
 "~/.gitconfig"                  = { source = ".gitconfig" }
 "~/.gnupg"                      = { source = "data-volume/gpg" }
+"~/.local/bin/xdg-open"         = { source = "config/opener/xdg-open.sh" }
 "~/.local/state/mkjira"         = { source = "data-volume/mkjira/state" }
 "~/.markdownlint.jsonc"         = { source = ".markdownlint.jsonc" }
 "~/.markdownlintrc"             = { mode = "absent" }

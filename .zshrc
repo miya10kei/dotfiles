@@ -109,6 +109,10 @@ function main() {
                 sudo chmod 777 /var/run/docker.sock
             fi
         fi
+        # xdg-openは手元のPCのブラウザで開く自作のコマンド（config/opener）。画面のない環境では、aws-cli（Pythonのwebbrowser）はxdg-openを自分で探さないため指定する
+        if builtin command -v xdg-open > /dev/null 2>&1; then
+            export BROWSER=xdg-open
+        fi
     fi
 
 
