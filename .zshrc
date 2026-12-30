@@ -172,6 +172,9 @@ function main() {
     if builtin command -v mise > /dev/null 2>&1; then
         source_cached mise-completion '' mise completion zsh
     fi
+    if builtin command -v mkccstatus > /dev/null 2>&1; then
+        source_cached mkccstatus-completion '' mkccstatus completion zsh
+    fi
 
     if builtin command -v mktop > /dev/null 2>&1; then
         # completion がない版（v0.3.2以前）では、起動のたびにエラーが出るため捨てる
