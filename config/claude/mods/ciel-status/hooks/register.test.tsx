@@ -448,7 +448,32 @@ test('the pane lists two lines per minion in status order', async ($, on) => {
   await ui.unmount()
 })
 
-test('a minion without a request has no second line', async ($, on) => {
+for (const { status, mark } of [
+  { status: '作業中', mark: '▸' },
+  { status: '回答待ち', mark: '●' },
+]) {
+  test(`a reviewer in レビュー待ち is ignored and the minion shows its own ${status}`, async ($, on) => {
+    stubEnv(on)
+    const ledger = [
+      { minion: 'a', status, updated: before(500) },
+      { minion: 'a-review', status: 'レビュー待ち', updated: before(3) },
+    ]
+    on('fs.read', (_, e) => ({ value: JSON.stringify(e.path.endsWith('ledger.json') ? ledger : []) }))
+    on('command.register', () => ({ value: { command: 'ciel' } }))
+    on('session.start', (_, e) => ({ cwd: e.cwd }))
+    const clock = mock.clock(on, { now: NOW })
+
+    await $.session.start(CIEL)
+    const ui = await $.ui.mount(PANE)
+    await clock.advance(5000)
+    const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
+
+    expect(texts.slice(texts.indexOf('配下 1') + 1).filter(t => t !== '')).toEqual([`${mark} a`, '8時間'])
+    await ui.unmount()
+  })
+}
+
+test('a minion without a request has no second line',async ($, on) => {
   stubEnv(on)
   on('fs.read', (_, e) => ({
     value: JSON.stringify(e.path.endsWith('ledger.json') ? [{ minion: 'bare', status: '作業中' }] : []),
