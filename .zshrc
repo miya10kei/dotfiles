@@ -190,6 +190,11 @@ function main() {
         source_cached mkgh-completion '' mkgh completion zsh 2> /dev/null
     fi
 
+    if builtin command -v mkjira > /dev/null 2>&1; then
+        # 0.3.0より古いmkjiraにはcompletionがないため、エラーを出さずに読み飛ばす
+        source_cached mkjira-completion '' mkjira completion zsh 2> /dev/null
+    fi
+
     if builtin command -v sheldon > /dev/null 2>&1; then
         source_cached sheldon "$HOME/.config/sheldon/plugins.toml $HOME/.local/share/sheldon/plugins.lock" sheldon source
     fi
