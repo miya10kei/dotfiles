@@ -85,13 +85,16 @@ function main() {
     # ------------------
     # --- pulseaudio ---
     # ------------------
-    # コンテナには paplay（pulseaudio-utils）だけを入れ、ホストの PulseAudio サーバーで鳴らす
+    # コンテナには paplay（pulseaudio-utils）だけを入れ、手元のPCの PulseAudio サーバーで鳴らす（手元のPCの設定は README.md）
+    # PULSE_SERVER は左から順に試され、最初に繋がったサーバーが使われる:
+    #   SSH元（RemoteForwardの14713）、WindowsのWSLg（lde がマウントする）、Macのホスト
     if [[ -e /.dockerenv ]]; then
         if builtin command -v paplay > /dev/null 2>&1; then
-            export PULSE_SERVER=host.docker.internal
+            export PULSE_SERVER='tcp:127.0.0.1:14713 unix:/mnt/wslg/PulseServer tcp:host.docker.internal:4713'
         fi
     elif builtin command -v pulseaudio > /dev/null 2>&1; then
-        pulseaudio --check > /dev/null 2>&1 || pulseaudio --load=module-native-protocol-tcp --exit-idle-time=-1 --daemon
+        # LANから接続されないよう、loopbackだけで待ち受ける。コンテナの host.docker.internal とSSHの転送はloopbackに届く
+        pulseaudio --check > /dev/null 2>&1 || pulseaudio --load='module-native-protocol-tcp listen=127.0.0.1' --exit-idle-time=-1 --daemon
     fi
 
     # -----------------

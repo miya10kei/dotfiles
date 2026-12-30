@@ -32,10 +32,14 @@ if builtin command -v docker > /dev/null 2>&1; then
           docker rm --force dev-env
       fi
 
+      # PulseAudioの認証に使うcookieの置き場所。--mountはsourceがないと失敗するため、先に作る
+      mkdir -p -m 700 "${HOME}/.config/pulse"
+
       opts=(
           "--detach"
           "--interactive"
           "--mount type=bind,source=${HOME}/.dotfiles,target=/home/${uname}/.dotfiles"
+          "--mount type=bind,source=${HOME}/.config/pulse,target=/home/${uname}/.config/pulse"
           "--mount type=bind,source=${HOME}/.ssh,target=/home/${uname}/.ssh"
           "--mount type=bind,source=${HOME}/dev,target=/home/${uname}/dev"
           "--mount type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock"
@@ -44,6 +48,12 @@ if builtin command -v docker > /dev/null 2>&1; then
           "--restart=always"
           "--tty"
       )
+
+      # WindowsのWSL2で音を鳴らす用。WSLgのPulseAudioのソケットがあるときだけ渡す。
+      # ソケットは作り直されることがあるため、ファイルではなくディレクトリをマウントする
+      if [[ -S /mnt/wslg/PulseServer ]]; then
+          opts+=("--mount type=bind,source=/mnt/wslg,target=/mnt/wslg,readonly")
+      fi
 
       # Androidエミュレータ用。KVMの無いホストでも起動できるよう、/dev/kvmがあるときだけ渡す
       if [[ -c /dev/kvm ]] && zmodload -F zsh/stat b:zstat; then
@@ -77,7 +87,6 @@ if builtin command -v docker > /dev/null 2>&1; then
       case "$OSTYPE" in
           darwin*)
               opts+=(
-                  "--mount type=bind,source=${HOME}/.config/pulse,target=/home/${uname}/.config/pulse"
                   "--mount type=bind,source=${HOME}/Documents,target=/home/${uname}/Documents"
                   "--mount type=bind,source=${HOME}/Google\ Drive,target=/home/${uname}/Google\ Drive"
               )
