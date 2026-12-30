@@ -43,6 +43,10 @@ type        = "plugin_action"
 command     = "miya10kei.google-calendar.toggle"
 description = "toggle calendar pane"
 
+[theme.custom]
+# フォーカス中のペインの枠を、既定の青より見分けやすいオレンジにする
+accent = "#fab387"
+
 [ui]
 sidebar_width = 36
 tab_bar_right = [
